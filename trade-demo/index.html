@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbita Markets · Demo</title>
+<meta name="description" content="Demo trading platform with virtual money: crypto, indices, stocks, commodities and forex.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f6f5; --panel:#ffffff; --ink:#101a16; --muted:#5d6b65; --line:#e3e8e6;
+  --brand:#13a35a; --brand-2:#0e8449; --brand-soft:#e5f6ec; --down:#d9363e; --down-soft:#fdecec;
+  --warn:#fff4d6; --warn-ink:#6b4e00; --shadow:0 1px 2px rgba(16,26,22,.06),0 8px 24px rgba(16,26,22,.06);
+  --r:14px; --font:"Inter",system-ui,sans-serif; --display:"Inter Tight","Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1311;--panel:#141c19;--ink:#e8efec;--muted:#93a39c;--line:#24302b;--brand-soft:#123222;--down-soft:#3a1719;--warn:#3a2f10;--warn-ink:#f3d78a;--shadow:none}}
+*{box-sizing:border-box} html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--font);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+.up{color:var(--brand)} .down{color:var(--down)}
+/* auth */
+.auth{min-height:100%;display:grid;place-items:center;padding:24px 16px;background:radial-gradient(900px 500px at 80% -10%,var(--brand-soft),transparent),var(--bg)}
+.auth__card{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:var(--shadow)}
+.logo{display:flex;align-items:center;gap:10px;font:700 20px/1 var(--display);letter-spacing:-.01em}
+.logo i{width:28px;height:28px;border-radius:50%;background:conic-gradient(from 200deg,var(--brand),#7be0a6,var(--brand));display:inline-block;box-shadow:inset 0 0 0 6px var(--panel)}
+.auth h1{font:700 26px/1.15 var(--display);margin:22px 0 6px}
+.auth p{color:var(--muted);margin:0 0 18px}
+.tabs{display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:4px;margin-bottom:16px}
+.tabs button{flex:1;border:0;background:none;padding:9px;border-radius:8px;font-weight:600;color:var(--muted)}
+.tabs button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 6px}
+.field{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.field:focus{outline:2px solid var(--brand);outline-offset:1px;border-color:transparent}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:999px;padding:12px 20px;font-weight:600;background:var(--brand);color:#fff;min-height:44px}
+.btn:hover{background:var(--brand-2)} .btn--block{width:100%;margin-top:18px}
+.btn--ghost{background:transparent;color:var(--ink);border:1px solid var(--line)} .btn--ghost:hover{background:var(--bg)}
+.btn--sell{background:var(--down)} .btn--sell:hover{filter:brightness(.92)}
+.err{color:var(--down);font-size:13px;min-height:18px;margin-top:8px}
+.demo-note{margin-top:16px;font-size:12.5px;color:var(--muted);text-align:center}
+/* app */
+.app{display:grid;grid-template-columns:232px 1fr;min-height:100%}
+.side{background:var(--panel);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{display:flex;align-items:center;gap:12px;border:0;background:none;padding:11px 12px;border-radius:10px;font-weight:500;color:var(--muted);text-align:left}
+.nav button svg{width:20px;height:20px;flex:none}
+.nav button[aria-current=page]{background:var(--brand-soft);color:var(--brand-2);font-weight:600}
+@media (prefers-color-scheme:dark){.nav button[aria-current=page]{color:#7be0a6}}
+.side__me{margin-top:auto;border-top:1px solid var(--line);padding-top:14px;font-size:13px;color:var(--muted)}
+.side__me b{display:block;color:var(--ink);font-size:14px}
+.linkbtn{border:0;background:none;padding:6px 0;color:var(--muted);text-decoration:underline}
+.main{min-width:0;display:flex;flex-direction:column}
+.banner{background:var(--warn);color:var(--warn-ink);font-size:13px;text-align:center;padding:7px 12px;font-weight:500}
+.top{display:flex;align-items:center;gap:16px;padding:16px 24px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.search{flex:1;min-width:180px;max-width:420px;position:relative}
+.search input{width:100%;padding:10px 14px 10px 38px;border:1px solid var(--line);border-radius:999px;background:var(--bg)}
+.search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--muted)}
+.bal{display:flex;gap:22px;margin-left:auto;flex-wrap:wrap}
+.bal div{font-size:12px;color:var(--muted)} .bal b{display:block;font:600 16px/1.2 var(--display);color:var(--ink)}
+.content{padding:24px;display:grid;gap:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card__h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.card__h h2{font:700 18px/1.2 var(--display);margin:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 14px;font-weight:500;font-size:14px;min-height:36px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;font-weight:600;color:var(--muted);text-align:right;padding:10px 18px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+td{padding:12px 18px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tbody tr.row{cursor:pointer} tbody tr.row:hover{background:var(--bg)}
+.inst{display:flex;align-items:center;gap:12px}
+.ico{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:700 12px/1 var(--display);color:#fff;flex:none}
+.inst b{display:block;font-weight:600} .inst small{color:var(--muted);font-size:12.5px}
+.tag{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--bg);color:var(--muted);margin-left:6px;vertical-align:1px}
+.show-s{display:none}
+.tag--live{background:var(--brand-soft);color:var(--brand-2)}
+.spark{width:96px;height:30px;display:block;margin-left:auto}
+.trade{display:flex;gap:6px;justify-content:flex-end}
+.trade button{border:0;border-radius:8px;padding:8px 14px;font-weight:600;font-size:13px;min-height:36px}
+.b-buy{background:var(--brand-soft);color:var(--brand-2)} .b-buy:hover{background:var(--brand);color:#fff}
+.b-sell{background:var(--down-soft);color:var(--down)} .b-sell:hover{background:var(--down);color:#fff}
+.star{border:0;background:none;color:var(--muted);padding:4px;font-size:18px;line-height:1} .star[aria-pressed=true]{color:#e0a400}
+.detail{display:grid;grid-template-columns:1fr 300px;gap:0}
+.detail__chart{padding:8px 8px 12px;min-height:380px;border-right:1px solid var(--line)}
+#chart{height:360px}
+.detail__side{padding:18px;display:flex;flex-direction:column;gap:12px}
+.bigprice{font:700 30px/1 var(--display)}
+.kv{display:flex;justify-content:space-between;font-size:14px;color:var(--muted)} .kv b{color:var(--ink);font-weight:600}
+.ranges{display:flex;gap:4px}
+.ranges button{border:0;background:none;padding:6px 10px;border-radius:8px;color:var(--muted);font-weight:600;font-size:13px} .ranges button[aria-pressed=true]{background:var(--bg);color:var(--ink)}
+.empty{padding:36px 18px;text-align:center;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.stat{padding:16px 18px} .stat small{color:var(--muted);font-size:12.5px} .stat b{display:block;font:700 22px/1.2 var(--display);margin-top:4px}
+/* modal */
+dialog{border:0;border-radius:18px;padding:0;width:min(420px,calc(100% - 32px));background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(10,16,14,.45)}
+.m__h{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--line)}
+.m__b{padding:18px 20px;display:grid;gap:12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg);padding:4px;border-radius:10px}
+.seg button{border:0;background:none;border-radius:8px;padding:10px;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed=true].s-buy{background:var(--brand);color:#fff} .seg button[aria-pressed=true].s-sell{background:var(--down);color:#fff}
+.levs{display:flex;gap:6px;flex-wrap:wrap} .levs button{flex:1;min-width:48px}
+.x{border:0;background:none;font-size:22px;line-height:1;padding:6px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--panel);padding:12px 18px;border-radius:12px;font-weight:500;opacity:0;transition:.25s;pointer-events:none;z-index:50}
+.toast.on{opacity:1;transform:translateX(-50%)}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@media (max-width:980px){.detail{grid-template-columns:1fr}.detail__chart{border-right:0;border-bottom:1px solid var(--line)}.stats{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:760px){
+  .app{grid-template-columns:1fr}
+  .side{position:fixed;bottom:0;left:0;right:0;top:auto;height:auto;flex-direction:row;padding:6px;z-index:20;border-right:0;border-top:1px solid var(--line)}
+  .side .logo,.side__me{display:none}
+  .nav{flex-direction:row;width:100%} .nav button{flex:1;flex-direction:column;gap:2px;font-size:11px;padding:8px 4px}
+  .main{padding-bottom:72px} .top,.content{padding:14px} .bal{gap:14px;margin-left:0;width:100%}
+  .hide-s{display:none} td,th{padding:10px 8px} .spark{display:none} .show-s{display:block!important;font-size:12px} .inst .ico,.star{display:none} .trade button{padding:8px 10px} .inst small{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<dialog id="dlg" aria-labelledby="dlg-t"></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+/* Orbita Markets: demo trading with virtual money only. No real deposits, no real orders. */
+const START_CASH = 10000, SPREAD = 0.0005;
+const COLORS = { crypto:'#f7931a', indices:'#3b5bdb', stocks:'#0b7285', commodities:'#b08900', forex:'#7048e8' };
+const CAT = [['all','All'],['crypto','Crypto'],['indices','Indices'],['stocks','Stocks'],['commodities','Commodities'],['forex','Forex']];
+// Crypto prices are live (Binance public market data). Everything else is a simulated feed around a reference level.
+const I = [
+ ['BTC','Bitcoin','crypto','BTCUSDT'],['ETH','Ethereum','crypto','ETHUSDT'],['SOL','Solana','crypto','SOLUSDT'],['XRP','XRP','crypto','XRPUSDT'],
+ ['BNB','BNB','crypto','BNBUSDT'],['DOGE','Dogecoin','crypto','DOGEUSDT'],['ADA','Cardano','crypto','ADAUSDT'],['TON','Toncoin','crypto','TONUSDT'],
+ ['US500','S&P 500','indices',5900],['NAS100','Nasdaq 100','indices',20800],['US30','Dow Jones 30','indices',43500],['DE40','DAX 40','indices',19800],['UK100','FTSE 100','indices',8300],['JP225','Nikkei 225','indices',39500],
+ ['AAPL','Apple','stocks',232],['MSFT','Microsoft','stocks',425],['NVDA','NVIDIA','stocks',142],['TSLA','Tesla','stocks',345],['AMZN','Amazon','stocks',208],['GOOGL','Alphabet','stocks',176],['META','Meta Platforms','stocks',585],
+ ['GOLD','Gold','commodities',2650],['SILVER','Silver','commodities',31.2],['OIL','Crude Oil WTI','commodities',70.4],['NGAS','Natural Gas','commodities',3.25],['COPPER','Copper','commodities',4.21],
+ ['EURUSD','EUR/USD','forex',1.0520],['GBPUSD','GBP/USD','forex',1.2710],['USDJPY','USD/JPY','forex',150.20],['USDCHF','USD/CHF','forex',0.8840],['AUDUSD','AUD/USD','forex',0.6510],['EURGBP','EUR/GBP','forex',0.8280]
+].map(([s,n,c,x])=>({s,n,c,live:typeof x==='string',bin:typeof x==='string'?x:null,p:typeof x==='number'?x:0,o:0,hist:[]}));
+const BY = Object.fromEntries(I.map(x=>[x.s,x]));
+
+/* ---------- storage (per browser; swap for a server DB later) ---------- */
+const S = {
+  get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d }catch(e){ return d } },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)) }catch(e){} }
+};
+let users = S.get('om_users',{}), me = S.get('om_session',null), U = me && users[me] ? users[me] : null;
+const save = ()=>{ if(U){ users[me]=U; S.set('om_users',users) } };
+async function hash(t){ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('om:'+t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('') }
+
+/* ---------- formatting ---------- */
+const dp = x => x.p>=1000?2:x.p>=10?2:x.p>=1?4:x.p>=0.1?4:5;
+const fp = (x,v=x.p) => v.toLocaleString('en-US',{minimumFractionDigits:dp(x),maximumFractionDigits:dp(x)});
+const usd = v => (v<0?'-':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct = v => (v>=0?'+':'')+v.toFixed(2)+'%';
+const chg = x => x.o? (x.p-x.o)/x.o*100 : 0;
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const toast = t => { const e=document.getElementById('toast'); e.textContent=t; e.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>e.classList.remove('on'),2200) };
+
+/* ---------- prices ---------- */
+function seeded(s){ let h=0; for(const c of s) h=(h*31+c.charCodeAt(0))|0; return ()=>{ h=(h*1103515245+12345)|0; return ((h>>>0)%10000)/10000 } }
+function simHistory(x){
+  const r=seeded(x.s), vol={indices:.006,stocks:.012,commodities:.01,forex:.003}[x.c], n=200, now=Math.floor(Date.now()/3600000)*3600;
+  let v=x.p, out=[];
+  for(let i=n;i>0;i--){ v=v*(1+(r()-.5)*2*vol); out.unshift(v) }
+  const k=x.p/out[out.length-1]; // end exactly at the reference
+  x.hist=out.map((v,i)=>({time:now-(n-1-i)*3600,value:+(v*k).toFixed(6)}));
+  x.p=x.hist[n-1].value; x.o=x.hist[n-25].value;
+}
+I.filter(x=>!x.live).forEach(simHistory);
+function tickSim(){
+  I.filter(x=>!x.live).forEach(x=>{ const vol={indices:.0004,stocks:.0009,commodities:.0007,forex:.00015}[x.c]; x.p=+(x.p*(1+(Math.random()-.5)*2*vol)).toFixed(6) });
+  render(true);
+}
+async function loadCrypto(){
+  const live=I.filter(x=>x.live);
+  try{
+    const q=encodeURIComponent(JSON.stringify(live.map(x=>x.bin)));
+    const d=await fetch('https://data-api.binance.vision/api/v3/ticker/24hr?symbols='+q).then(r=>r.json());
+    d.forEach(t=>{ const x=live.find(x=>x.bin===t.symbol); if(x){ x.p=+t.lastPrice; x.o=+t.openPrice } });
+  }catch(e){ live.forEach(x=>{ x.live=false; x.p={BTC:95000,ETH:3300,SOL:190,XRP:2.1,BNB:640,DOGE:.33,ADA:.9,TON:5.4}[x.s]; simHistory(x) }) }
+  render();
+  try{
+    const ws=new WebSocket('wss://data-stream.binance.vision/stream?streams='+live.map(x=>x.bin.toLowerCase()+'@miniTicker').join('/'));
+    ws.onmessage=e=>{ const t=JSON.parse(e.data).data, x=live.find(x=>x.bin===t.s); if(x){ x.p=+t.c; x.o=+t.o } };
+  }catch(e){}
+}
+async function history(x){
+  if(!x.live || x.hist.length) return x.hist;
+  try{ const k=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${x.bin}&interval=1h&limit=200`).then(r=>r.json());
+    x.hist=k.map(c=>({time:c[0]/1000,value:+c[4]})); }catch(e){}
+  return x.hist;
+}
+
+/* ---------- trading ---------- */
+const pnl = q => { const x=BY[q.s], exit=q.side==='buy'? x.p*(1-SPREAD) : x.p*(1+SPREAD); return q.units*(exit-q.entry)*(q.side==='buy'?1:-1) };
+const equity = () => U.cash + U.pos.reduce((a,q)=>a+q.amount+pnl(q),0);
+function openPos(s,side,amount,lev){
+  const x=BY[s]; amount=+amount; lev=+lev;
+  if(!(amount>=10)) return 'Minimum trade is $10.';
+  if(amount>U.cash) return 'Not enough virtual cash.';
+  const entry= side==='buy'? x.p*(1+SPREAD) : x.p*(1-SPREAD);
+  U.cash-=amount; U.pos.unshift({id:Date.now().toString(36),s,side,amount,lev,entry,units:amount*lev/entry,t:Date.now()});
+  save(); return '';
+}
+function closePos(id,auto){
+  const i=U.pos.findIndex(q=>q.id===id); if(i<0) return; const q=U.pos[i], r=Math.max(-q.amount,pnl(q));
+  U.cash+=q.amount+r; U.pos.splice(i,1); U.hist.unshift({...q,exit:BY[q.s].p,pnl:r,closed:Date.now(),auto:!!auto}); save();
+  toast((auto?'Stopped out: ':'Closed ')+q.s+' '+usd(r));
+}
+function guard(){ if(!U) return; U.pos.filter(q=>pnl(q)<=-q.amount*.95).forEach(q=>closePos(q.id,true)) }
+
+/* ---------- UI ---------- */
+const ic = {
+ m:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>',
+ w:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>',
+ p:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>',
+ h:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
+ s:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'
+};
+let view='markets', cat='all', q='', sel=null, chart=null, series=null;
+const root=document.getElementById('root');
+
+function authView(mode='login'){
+  root.innerHTML=`<div class="auth"><form class="auth__card" id="af" novalidate>
+   <div class="logo"><i></i>Orbita Markets</div>
+   <h1>${mode==='login'?'Welcome back':'Open a demo account'}</h1>
+   <p>Practise trading crypto, indices, stocks, commodities and forex with $10,000 in virtual money.</p>
+   <div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="${mode==='login'}" data-m="login">Log in</button><button type="button" role="tab" aria-selected="${mode==='reg'}" data-m="reg">Sign up</button></div>
+   ${mode==='reg'?'<label for="an">Full name</label><input class="field" id="an" autocomplete="name" required>':''}
+   <label for="ae">Email</label><input class="field" id="ae" type="email" autocomplete="email" required>
+   <label for="ap">Password</label><input class="field" id="ap" type="password" autocomplete="${mode==='login'?'current-password':'new-password'}" minlength="6" required>
+   <div class="err" id="aerr" role="alert"></div>
+   <button class="btn btn--block">${mode==='login'?'Log in':'Create demo account'}</button>
+   <div class="demo-note">Demo only. Virtual money, no real deposits or withdrawals. Accounts are stored in this browser.</div>
+  </form></div>`;
+  root.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>authView(b.dataset.m));
+  document.getElementById('af').onsubmit=async e=>{
+    e.preventDefault(); const em=ae.value.trim().toLowerCase(), pw=ap.value, er=document.getElementById('aerr');
+    if(!/^\S+@\S+\.\S+$/.test(em)) return er.textContent='Enter a valid email.';
+    if(pw.length<6) return er.textContent='Password needs at least 6 characters.';
+    const h=await hash(pw);
+    if(mode==='reg'){
+      const nm=(document.getElementById('an').value||'').trim(); if(!nm) return er.textContent='Enter your name.';
+      if(users[em]) return er.textContent='An account with this email already exists.';
+      users[em]={name:nm,hash:h,cash:START_CASH,pos:[],hist:[],watch:['BTC','US500','GOLD','EURUSD'],created:Date.now()};
+    } else if(!users[em]||users[em].hash!==h) return er.textContent='Wrong email or password.';
+    me=em; U=users[em]; S.set('om_users',users); S.set('om_session',me); appView();
+  };
+}
+
+function appView(){
+  root.innerHTML=`<div class="app">
+   <aside class="side"><div class="logo"><i></i>Orbita</div>
+    <nav class="nav" aria-label="Main">
+     <button data-v="markets">${ic.m}Markets</button><button data-v="watch">${ic.w}Watchlist</button>
+     <button data-v="portfolio">${ic.p}Portfolio</button><button data-v="history">${ic.h}History</button>
+    </nav>
+    <div class="side__me"><b>${esc(U.name)}</b>${esc(me)}<br><button class="linkbtn" id="reset">Reset virtual balance</button><br><button class="linkbtn" id="out">Log out</button></div>
+   </aside>
+   <div class="main">
+    <div class="banner">Demo account · virtual money only · crypto prices live, other markets simulated</div>
+    <header class="top">
+     <div class="search">${ic.s}<input id="q" type="search" placeholder="Search markets" aria-label="Search markets" value="${esc(q)}"></div>
+     <button class="linkbtn show-s" id="out2" style="margin-left:auto">Log out</button><div class="bal num"><div>Equity<b id="b-eq"></b></div><div>Available<b id="b-cash"></b></div><div class="hide-s">Invested<b id="b-inv"></b></div><div>Profit/Loss<b id="b-pl"></b></div></div>
+    </header>
+    <div class="content" id="content"></div>
+   </div></div>`;
+  root.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ view=b.dataset.v; sel=null; draw() });
+  document.getElementById('q').oninput=e=>{ q=e.target.value.toLowerCase(); if(view!=='markets'&&view!=='watch'){view='markets'} sel=null; draw() };
+  const lo=()=>{ me=null; U=null; S.set('om_session',null); authView() }; document.getElementById('out').onclick=lo; document.getElementById('out2').onclick=lo;
+  document.getElementById('reset').onclick=()=>{ if(confirmReset()){ U.cash=START_CASH; U.pos=[]; U.hist=[]; save(); draw(); toast('Virtual balance reset to $10,000') } };
+  draw();
+}
+function confirmReset(){ try{ return confirm('Reset your virtual balance to $10,000 and clear all trades?') }catch(e){ return true } }
+
+function rowHTML(x){
+  const c=chg(x), w=U.watch.includes(x.s);
+  return `<tr class="row" data-s="${x.s}">
+   <td><div class="inst"><button class="star" aria-label="Watch ${x.n}" aria-pressed="${w}" data-w="${x.s}">★</button><span class="ico" style="background:${COLORS[x.c]}">${x.s.slice(0,3)}</span><span><b>${x.s}${x.live?'<span class="tag tag--live">LIVE</span>':''}</b><small>${esc(x.n)}</small></span></div></td>
+   <td class="num"><span data-p="${x.s}">${fp(x)}</span><small class="show-s num ${c>=0?'up':'down'}" data-c="${x.s}">${pct(c)}</small></td>
+   <td class="num hide-s ${c>=0?'up':'down'}" data-c="${x.s}">${pct(c)}</td>
+   <td class="hide-s"><canvas class="spark" data-k="${x.s}" width="192" height="60"></canvas></td>
+   <td><div class="trade"><button class="b-sell" data-t="sell" data-s="${x.s}">Sell</button><button class="b-buy" data-t="buy" data-s="${x.s}">Buy</button></div></td></tr>`;
+}
+function list(items,title){
+  return `<section class="card"><div class="card__h"><h2>${title}</h2>${view==='markets'?`<div class="chips">${CAT.map(([k,l])=>`<button class="chip" aria-pressed="${cat===k}" data-cat="${k}">${l}</button>`).join('')}</div>`:''}</div>
+   ${items.length?`<div style="overflow-x:auto"><table><thead><tr><th>Market</th><th>Price</th><th class="hide-s">24h</th><th class="hide-s"></th><th>Trade</th></tr></thead><tbody>${items.map(rowHTML).join('')}</tbody></table></div>`:`<div class="empty">${view==='watch'?'Tap ★ on any market to add it here.':'No markets match your search.'}</div>`}</section>`;
+}
+function detailHTML(x){
+  return `<section class="card"><div class="card__h"><div class="inst"><span class="ico" style="background:${COLORS[x.c]}">${x.s.slice(0,3)}</span><span><b>${esc(x.n)} · ${x.s}${x.live?'<span class="tag tag--live">LIVE</span>':'<span class="tag">SIMULATED</span>'}</b><small>${CAT.find(c=>c[0]===x.c)[1]}</small></span></div><button class="btn btn--ghost" id="back">Back to markets</button></div>
+   <div class="detail"><div class="detail__chart"><div id="chart"></div></div>
+   <div class="detail__side"><div class="bigprice num" id="d-p">${fp(x)}</div><div class="num ${chg(x)>=0?'up':'down'}" id="d-c">${pct(chg(x))} today</div>
+    <div class="kv"><span>Sell</span><b class="num" id="d-bid">${fp(x,x.p*(1-SPREAD))}</b></div><div class="kv"><span>Buy</span><b class="num" id="d-ask">${fp(x,x.p*(1+SPREAD))}</b></div>
+    <div class="trade" style="justify-content:stretch"><button class="btn btn--sell" style="flex:1" data-t="sell" data-s="${x.s}">Sell</button><button class="btn" style="flex:1" data-t="buy" data-s="${x.s}">Buy</button></div>
+    <p style="font-size:13px;color:var(--muted);margin:0">Buy if you think the price will rise, sell if you think it will fall. Every trade uses virtual money.</p></div></div></section>`;
+}
+function posTable(){
+  if(!U.pos.length) return '<div class="empty">No open positions yet. Open a trade from Markets.</div>';
+  return `<div style="overflow-x:auto"><table><thead><tr><th>Market</th><th>Direction</th><th class="hide-s">Invested</th><th class="hide-s">Open price</th><th>Current</th><th>P/L</th><th></th></tr></thead><tbody>${U.pos.map(p=>{const x=BY[p.s];return `<tr>
+   <td><div class="inst"><span class="ico" style="background:${COLORS[x.c]}">${x.s.slice(0,3)}</span><span><b>${x.s}</b><small>x${p.lev}</small></span></div></td>
+   <td class="${p.side==='buy'?'up':'down'}">${p.side==='buy'?'Buy':'Sell'}</td><td class="num hide-s">${usd(p.amount)}</td><td class="num hide-s">${fp(x,p.entry)}</td>
+   <td class="num" data-p="${x.s}">${fp(x)}</td><td class="num" data-pl="${p.id}"></td><td><button class="btn btn--ghost" style="min-height:36px;padding:6px 14px" data-close="${p.id}">Close</button></td></tr>`}).join('')}</tbody></table></div>`;
+}
+function draw(){
+  if(!U) return;
+  root.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-current',b.dataset.v===view?'page':'false'));
+  const c=document.getElementById('content'); chart&&chart.remove(); chart=null;
+  const match=x=>!q||x.s.toLowerCase().includes(q)||x.n.toLowerCase().includes(q);
+  if(sel){ c.innerHTML=detailHTML(BY[sel]); mountChart(BY[sel]); }
+  else if(view==='markets') c.innerHTML=list(I.filter(x=>(cat==='all'||x.c===cat)&&match(x)),'Markets');
+  else if(view==='watch') c.innerHTML=list(I.filter(x=>U.watch.includes(x.s)&&match(x)),'Watchlist');
+  else if(view==='portfolio') c.innerHTML=`<div class="stats">${['Equity','Available cash','Invested','Open P/L'].map((t,i)=>`<div class="card stat"><small>${t}</small><b class="num" id="st${i}"></b></div>`).join('')}</div><section class="card"><div class="card__h"><h2>Open positions</h2></div>${posTable()}</section>`;
+  else c.innerHTML=`<section class="card"><div class="card__h"><h2>Closed trades</h2></div>${U.hist.length?`<div style="overflow-x:auto"><table><thead><tr><th>Market</th><th>Direction</th><th>Invested</th><th class="hide-s">Open</th><th class="hide-s">Close</th><th>P/L</th></tr></thead><tbody>${U.hist.slice(0,100).map(h=>{const x=BY[h.s];return `<tr><td><b>${h.s}</b> <small style="color:var(--muted)">x${h.lev}${h.auto?' · stopped out':''}</small></td><td class="${h.side==='buy'?'up':'down'}">${h.side==='buy'?'Buy':'Sell'}</td><td class="num">${usd(h.amount)}</td><td class="num hide-s">${fp(x,h.entry)}</td><td class="num hide-s">${fp(x,h.exit)}</td><td class="num ${h.pnl>=0?'up':'down'}">${usd(h.pnl)}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Closed trades will show up here.</div>'}</section>`;
+  c.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{cat=b.dataset.cat;draw()});
+  c.querySelectorAll('tr.row').forEach(r=>r.onclick=e=>{ if(e.target.closest('button')) return; sel=r.dataset.s; draw(); window.scrollTo(0,0) });
+  c.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{ const s=b.dataset.w; U.watch=U.watch.includes(s)?U.watch.filter(z=>z!==s):[...U.watch,s]; save(); b.setAttribute('aria-pressed',U.watch.includes(s)); if(view==='watch') draw() });
+  c.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>tradeDlg(b.dataset.s,b.dataset.t));
+  c.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{ closePos(b.dataset.close); draw() });
+  const bk=document.getElementById('back'); if(bk) bk.onclick=()=>{ sel=null; draw() };
+  render();
+}
+async function mountChart(x){
+  const el=document.getElementById('chart'); if(!el||!window.LightweightCharts) return;
+  const css=getComputedStyle(document.documentElement), col=chg(x)>=0?css.getPropertyValue('--brand').trim():css.getPropertyValue('--down').trim();
+  chart=LightweightCharts.createChart(el,{autoSize:true,layout:{background:{color:'transparent'},textColor:css.getPropertyValue('--muted').trim(),fontFamily:'Inter'},grid:{vertLines:{visible:false},horzLines:{color:css.getPropertyValue('--line').trim()}},rightPriceScale:{borderVisible:false},timeScale:{borderVisible:false,timeVisible:true}});
+  series=chart.addAreaSeries({lineColor:col,topColor:col+'40',bottomColor:col+'00',lineWidth:2,priceFormat:{type:'price',precision:dp(x),minMove:1/10**dp(x)}});
+  series.setData(await history(x)); chart.timeScale().fitContent(); series._s=x.s;
+}
+function spark(cv,x){
+  const h=x.hist.length?x.hist.slice(-48).map(p=>p.value):null; const g=cv.getContext('2d'); g.clearRect(0,0,cv.width,cv.height);
+  const pts=h||[x.o||x.p,x.p]; const mn=Math.min(...pts),mx=Math.max(...pts),r=mx-mn||1;
+  g.strokeStyle=chg(x)>=0?getComputedStyle(document.documentElement).getPropertyValue('--brand'):getComputedStyle(document.documentElement).getPropertyValue('--down'); g.lineWidth=3; g.beginPath();
+  pts.forEach((v,i)=>{ const X=i/(pts.length-1)*cv.width, Y=cv.height-4-(v-mn)/r*(cv.height-8); i?g.lineTo(X,Y):g.moveTo(X,Y) }); g.stroke();
+}
+function render(soft){
+  if(!U) return; guard();
+  const inv=U.pos.reduce((a,p)=>a+p.amount,0), pl=U.pos.reduce((a,p)=>a+pnl(p),0), eq=equity(), set=(id,v,cl)=>{const e=document.getElementById(id); if(e){e.textContent=v; if(cl!==undefined) e.className='num '+cl}};
+  set('b-eq',usd(eq)); set('b-cash',usd(U.cash)); set('b-inv',usd(inv)); set('b-pl',usd(pl),pl>=0?'up':'down');
+  set('st0',usd(eq)); set('st1',usd(U.cash)); set('st2',usd(inv)); set('st3',usd(pl),pl>=0?'up':'down');
+  document.querySelectorAll('[data-p]').forEach(e=>e.textContent=fp(BY[e.dataset.p]));
+  document.querySelectorAll('[data-c]').forEach(e=>{const x=BY[e.dataset.c],c=chg(x); e.textContent=pct(c); e.classList.toggle('up',c>=0); e.classList.toggle('down',c<0)});
+  document.querySelectorAll('[data-pl]').forEach(e=>{const p=U.pos.find(p=>p.id===e.dataset.pl); if(p){const v=pnl(p); e.textContent=usd(v); e.className='num '+(v>=0?'up':'down')}});
+  if(!soft) document.querySelectorAll('canvas.spark').forEach(cv=>spark(cv,BY[cv.dataset.k]));
+  if(sel){ const x=BY[sel]; set('d-p',fp(x)); set('d-c',pct(chg(x))+' today',chg(x)>=0?'up':'down'); set('d-bid',fp(x,x.p*(1-SPREAD))); set('d-ask',fp(x,x.p*(1+SPREAD)));
+    if(series&&series._s===sel){ const t=Math.floor(Date.now()/1000); series.update({time:Math.max(t,(x.hist.at(-1)||{time:0}).time),value:x.p}) } }
+}
+function tradeDlg(s,side){
+  const x=BY[s], d=document.getElementById('dlg'); let lev=1;
+  const body=()=>{ const amt=+(document.getElementById('amt')||{value:500}).value||0; return `<div class="kv"><span>Position size</span><b class="num">${usd(amt*lev)}</b></div><div class="kv"><span>Units</span><b class="num">${(amt*lev/x.p).toLocaleString('en-US',{maximumFractionDigits:6})}</b></div><div class="kv"><span>Available</span><b class="num">${usd(U.cash)}</b></div>` };
+  d.innerHTML=`<form method="dialog" id="tf"><div class="m__h"><b id="dlg-t">${esc(x.n)} · ${x.s}</b><button class="x" value="cancel" aria-label="Close">×</button></div>
+   <div class="m__b"><div class="seg"><button type="button" class="s-sell" aria-pressed="${side==='sell'}" data-sd="sell">Sell</button><button type="button" class="s-buy" aria-pressed="${side==='buy'}" data-sd="buy">Buy</button></div>
+   <div class="kv"><span>Price</span><b class="num" data-p="${x.s}">${fp(x)}</b></div>
+   <div><label for="amt">Amount (virtual USD)</label><input class="field num" id="amt" type="number" min="10" step="10" value="${Math.min(500,Math.floor(U.cash))}" inputmode="decimal"></div>
+   <div><label>Leverage</label><div class="levs">${[1,2,5,10].map(l=>`<button type="button" class="chip" aria-pressed="${l===1}" data-l="${l}">x${l}</button>`).join('')}</div></div>
+   <div id="sum">${body()}</div><div class="err" id="terr" role="alert"></div>
+   <button class="btn btn--block ${side==='sell'?'btn--sell':''}" id="go" value="default">Open ${side==='buy'?'buy':'sell'} trade</button></div></form>`;
+  const go=d.querySelector('#go'), upd=()=>{ d.querySelector('#sum').innerHTML=body() };
+  d.querySelectorAll('[data-sd]').forEach(b=>b.onclick=()=>{ side=b.dataset.sd; d.querySelectorAll('[data-sd]').forEach(z=>z.setAttribute('aria-pressed',z===b)); go.textContent=`Open ${side} trade`; go.className='btn btn--block '+(side==='sell'?'btn--sell':'') });
+  d.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{ lev=+b.dataset.l; d.querySelectorAll('[data-l]').forEach(z=>z.setAttribute('aria-pressed',z===b)); upd() });
+  d.querySelector('#amt').oninput=upd;
+  go.onclick=e=>{ e.preventDefault(); const err=openPos(s,side,d.querySelector('#amt').value,lev); if(err){ d.querySelector('#terr').textContent=err; return } d.close(); toast(`${side==='buy'?'Bought':'Sold'} ${x.s} · ${usd(+d.querySelector('#amt').value)} x${lev}`); draw() };
+  d.showModal();
+}
+
+/* ---------- boot ---------- */
+if(U){ U.pos=U.pos||[]; U.hist=U.hist||[]; appView() } else authView();
+loadCrypto();
+setInterval(tickSim,2000);
+setInterval(()=>render(true),1000);
+setInterval(()=>{ if(U && !sel) document.querySelectorAll('canvas.spark').forEach(cv=>spark(cv,BY[cv.dataset.k])) },15000);
+</script>
+</body>
+</html>
