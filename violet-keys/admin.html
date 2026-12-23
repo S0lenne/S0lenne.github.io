@@ -88,6 +88,10 @@ tr.o{cursor:pointer}tr.o:hover td{background:#fbfaff}
 .hint{background:var(--soft);border-radius:14px;padding:14px 16px;font-size:13.5px;color:#4b4466;line-height:1.6;margin-bottom:18px}
 .hint b{color:var(--p)}
 .mob{display:none}
+.lt{display:inline-flex;background:var(--soft);border-radius:12px;padding:4px;gap:4px}.lt button{padding:8px 12px;border-radius:9px;font-weight:600;font-size:13px;color:var(--mut)}.lt button.on{background:#fff;color:var(--p);box-shadow:0 1px 4px rgba(46,16,101,.12)}
+.role{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--soft);color:var(--p)}.role.cs{background:#e0f2fe;color:#075985}
+.lang{font-size:11px;font-weight:700;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:1px 5px;margin-left:6px}
+body.cs .adm,body.cs .admonly{display:none!important}
 @media(max-width:900px){#app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;overflow-x:auto;padding:12px;gap:4px;border-right:0;border-bottom:1px solid var(--line)}.brand{display:none}aside .sp{display:none}.tab{white-space:nowrap;padding:9px 11px}main{padding:20px 16px}.kpis{grid-template-columns:1fr 1fr}.g2,.dgrid,.fg{grid-template-columns:1fr}}
 </style>
 </head>
@@ -99,6 +103,14 @@ tr.o{cursor:pointer}tr.o:hover td{background:#fbfaff}
   <div class="f"><label>Password</label><input name="password" type="password" autocomplete="current-password" required></div>
   <button class="btn btn-p" style="width:100%;padding:13px" id="lb">Sign in</button>
   <div class="err" id="lerr"></div>
+</form>
+<form class="lcard" id="cf" style="display:none">
+  <div class="lg"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></div>
+  <h1>Check your email</h1><p id="chint">We sent a 6-digit code to your email.</p>
+  <div class="f"><label>Verification code</label><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required style="font-size:22px;letter-spacing:8px;text-align:center"></div>
+  <button class="btn btn-p" style="width:100%;padding:13px" id="cb">Verify & sign in</button>
+  <button type="button" class="btn" style="width:100%;margin-top:8px;color:var(--mut)" onclick="backToLogin()">← Back</button>
+  <div class="err" id="cerr"></div>
 </form></div>
 
 <div id="app">
@@ -106,9 +118,11 @@ tr.o{cursor:pointer}tr.o:hover td{background:#fbfaff}
     <div class="brand"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg></i>Violet Admin</div>
     <button class="tab on" data-v="dash">📊 Dashboard</button>
     <button class="tab" data-v="orders">🧾 Orders <span class="cnt" id="ncnt" style="display:none"></span></button>
-    <button class="tab" data-v="products">📦 Products</button>
-    <button class="tab" data-v="settings">⚙️ Settings</button>
-    <div class="sp"></div>
+    <button class="tab adm" data-v="products">📦 Products</button>
+    <button class="tab adm" data-v="settings">⚙️ Settings</button>
+    <button class="tab adm" data-v="team">👥 Team</button>
+    <button class="tab" data-v="account">🔐 My account</button>
+    <div class="sp"></div><div id="who" style="font-size:12.5px;color:var(--mut);padding:8px 12px"></div>
     <a class="tab" href="./" target="_blank">↗ View store</a>
     <button class="tab" id="out">⎋ Log out</button>
   </aside>
@@ -152,8 +166,36 @@ tr.o{cursor:pointer}tr.o:hover td{background:#fbfaff}
           <div class="f"><label>Sender name</label><input name="sender_name" placeholder="Violet Keys"></div>
           <div class="f full"><label>Sales team email (gets a copy of every new order)</label><input name="notify_email" type="email"><small>Leave empty to skip admin notifications.</small></div>
         </div>
-        <div class="mf"><button class="btn btn-p">Save settings</button><div style="display:flex;gap:8px"><input class="search" id="te" type="email" placeholder="Send test to…" style="min-width:180px"><button type="button" class="btn btn-o" onclick="testEmail()">Send test</button></div></div>
+        <div class="mf"><button class="btn btn-p">Save settings</button><div style="display:flex;gap:8px"><select class="search" id="tl" style="min-width:0"><option value="en">EN</option><option value="ro">RO</option><option value="ru">RU</option></select><input class="search" id="te" type="email" placeholder="Send test to…" style="min-width:180px"><button type="button" class="btn btn-o" onclick="testEmail()">Send test</button></div></div>
       </form>
+    </div>
+
+    <div class="view" id="v-team">
+      <div class="top"><div><h2>Team</h2><p>Admins can do everything. CS (customer service) can see the dashboard and orders and change order status.</p></div></div>
+      <div class="card tw" id="ulist" style="margin-bottom:16px"></div>
+      <form class="card" id="uf" style="max-width:720px"><h3>Add team member</h3>
+        <div class="fg"><div class="f"><label>Username</label><input name="username" required placeholder="maria.cs"></div>
+        <div class="f"><label>Role</label><select name="role"><option value="cs">CS — customer service</option><option value="admin">Admin</option></select></div>
+        <div class="f full"><label>Temporary password (min 8 characters)</label><input name="password" required minlength="8" autocomplete="new-password"><small>Give it to them; they change it in “My account” and verify their own email there.</small></div></div>
+        <button class="btn btn-p">Add member</button></form>
+    </div>
+
+    <div class="view" id="v-account">
+      <div class="top"><div><h2>My account</h2><p id="accsub"></p></div></div>
+      <div class="g2" style="grid-template-columns:1fr 1fr">
+        <form class="card" id="pwf"><h3>Change password</h3>
+          <div class="f"><label>Current password</label><input name="current" type="password" required autocomplete="current-password"></div>
+          <div class="f"><label>New password</label><input name="new" type="password" required minlength="8" autocomplete="new-password"><small>At least 8 characters. Use letters, numbers and symbols.</small></div>
+          <div class="f"><label>Repeat new password</label><input name="new2" type="password" required minlength="8" autocomplete="new-password"></div>
+          <button class="btn btn-p">Update password</button><div class="err" id="pwerr"></div></form>
+        <div class="card"><h3>Email verification</h3>
+          <div class="hint">Once your email is verified, every login asks for a 6-digit code sent to it — so nobody can enter with just your password.</div>
+          <div id="emstate"></div>
+          <form id="emf" style="margin-top:12px"><div class="f"><label>Email</label><input name="email" type="email" required></div><button class="btn btn-p">Send verification code</button></form>
+          <form id="emv" style="display:none;margin-top:12px"><div class="f"><label>Code from the email</label><input name="code" inputmode="numeric" maxlength="6" required style="letter-spacing:6px;font-size:18px"></div><div style="display:flex;gap:8px"><button class="btn btn-p">Verify email</button><button type="button" class="btn btn-o" onclick="$('#emv').style.display='none';$('#emf').style.display=''">Cancel</button></div></form>
+          <div class="err" id="emerr"></div>
+        </div>
+      </div>
     </div>
   </main>
 </div>
@@ -166,10 +208,11 @@ tr.o{cursor:pointer}tr.o:hover td{background:#fbfaff}
     <div class="f"><label>Price ID</label><input name="price_id" placeholder="price_win11pro"></div>
     <div class="f"><label>Price *</label><input name="price" type="number" step="0.01" min="0" required></div>
     <div class="f"><label>Old price (crossed out)</label><input name="compare_price" type="number" step="0.01" min="0"></div>
-    <div class="f full"><label>Short line (under the name)</label><input name="short" placeholder="Retail activation key · 1 PC · Lifetime"></div>
-    <div class="f full"><label>Description</label><textarea name="description" rows="4"></textarea></div>
-    <div class="f"><label>Badge (optional)</label><input name="badge" placeholder="Best seller"></div>
-    <div class="f"><label>Display order</label><input name="sort" type="number" value="0"></div>
+    <div class="full" style="margin:4px 0 12px"><div class="lt" id="lt"><button type="button" class="on" data-l="en">🇬🇧 English</button><button type="button" data-l="ro">🇷🇴 Română</button><button type="button" data-l="ru">🇷🇺 Русский</button></div></div>
+    <div class="lp full" data-l="en"><div class="f"><label>Short line (under the name)</label><input name="short" placeholder="Retail activation key · 1 PC · Lifetime"></div><div class="f"><label>Description</label><textarea name="description" rows="4"></textarea></div><div class="f"><label>Badge (optional)</label><input name="badge" placeholder="Best seller"></div></div>
+    <div class="lp full" data-l="ro" style="display:none"><div class="f"><label>Short line — RO</label><input name="short_ro" placeholder="Cheie de activare retail · 1 PC · Pe viață"></div><div class="f"><label>Description — RO</label><textarea name="description_ro" rows="4"></textarea></div><div class="f"><label>Badge — RO</label><input name="badge_ro" placeholder="Cel mai vândut"></div></div>
+    <div class="lp full" data-l="ru" style="display:none"><div class="f"><label>Short line — RU</label><input name="short_ru" placeholder="Розничный ключ · 1 ПК · Навсегда"></div><div class="f"><label>Description — RU</label><textarea name="description_ru" rows="4"></textarea></div><div class="f"><label>Badge — RU</label><input name="badge_ru" placeholder="Хит продаж"></div></div>
+    <div class="f"><label>Display order</label><input name="sort" type="number" value="0"></div><div class="f"><small style="margin-top:28px">Empty RO/RU fields fall back to English.</small></div>
     <div class="f full"><label>Preview image or video</label>
       <div class="drop" id="drop">Click or drop an image / video here (max 24 MB)<input type="file" id="file" accept="image/*,video/*" hidden></div>
       <div class="prev" id="prev"></div>
@@ -192,17 +235,47 @@ async function api(path,opt={}){
   const r=await fetch(API+path,{...opt,headers:{'authorization':'Bearer '+T,...(opt.body&&!(opt.body instanceof Blob)?{'content-type':'application/json'}:{}),...(opt.headers||{})}});
   const j=await r.json().catch(()=>({}));if(r.status===401){logout();throw new Error('Session expired')}if(!r.ok)throw new Error(j.error||'Error');return j;
 }
+let TK=null,ME=null;
 $('#lf').onsubmit=async e=>{e.preventDefault();const b=$('#lb');b.disabled=true;$('#lerr').textContent='';
   try{const r=await fetch(API+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});const j=await r.json();
-    if(!r.ok)throw new Error(j.error);T=j.token;sessionStorage.setItem('vk_t',T);start()}catch(err){$('#lerr').textContent=err.message||'Login failed'}b.disabled=false};
+    if(!r.ok)throw new Error(j.error);
+    if(j.need_code){TK=j.ticket;$('#chint').textContent='We sent a 6-digit code to '+j.email_hint+'. It expires in 10 minutes.';$('#lf').style.display='none';$('#cf').style.display='';$('#cf').code.focus()}
+    else{T=j.token;sessionStorage.setItem('vk_t',T);e.target.reset();start()}}catch(err){$('#lerr').textContent=err.message||'Login failed'}b.disabled=false};
+$('#cf').onsubmit=async e=>{e.preventDefault();const b=$('#cb');b.disabled=true;$('#cerr').textContent='';
+  try{const r=await fetch(API+'/api/login/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({ticket:TK,code:e.target.code.value})});const j=await r.json();
+    if(!r.ok)throw new Error(j.error);T=j.token;sessionStorage.setItem('vk_t',T);e.target.reset();$('#lf').reset();backToLogin();start()}catch(err){$('#cerr').textContent=err.message}b.disabled=false};
+function backToLogin(){$('#cf').style.display='none';$('#lf').style.display='';$('#cerr').textContent=''}
 function logout(){sessionStorage.removeItem('vk_t');T=null;$('#app').style.display='none';$('#login').style.display='grid'}
 $('#out').onclick=logout;
 function start(){$('#login').style.display='none';$('#app').style.display='grid';loadAll()}
 document.querySelectorAll('.tab[data-v]').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+t.dataset.v))});
 async function loadAll(){
-  try{const [s,o,p,st]=await Promise.all([api('/api/admin/stats'),api('/api/admin/orders'),api('/api/admin/products'),api('/api/admin/settings')]);
-    ST=st;O=o;P=p;dash(s);orders();products();fillSettings()}catch(e){toast(e.message)}
+  try{ME=await api('/api/admin/me');document.body.classList.toggle('cs',ME.role!=='admin');$('#who').textContent=ME.username+' · '+(ME.role==='admin'?'Admin':'CS');account();
+    if(ME.role!=='admin'&&document.querySelector('.tab.on.adm'))document.querySelector('.tab[data-v=dash]').click();
+    const isA=ME.role==='admin';const [s,o,p,st,us]=await Promise.all([api('/api/admin/stats'),api('/api/admin/orders'),api('/api/admin/products'),isA?api('/api/admin/settings'):{currency:'€'},isA?api('/api/admin/users'):[]]);
+    ST=st;O=o;P=p;dash(s);orders();products();if(isA){fillSettings();team(us)}}catch(e){toast(e.message)}
 }
+// ---- my account ----
+function account(){$('#accsub').textContent='Signed in as '+ME.username+' ('+(ME.role==='admin'?'Admin':'CS')+')';
+  $('#emstate').innerHTML=ME.email_verified?`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div>✅ <b>${esc(ME.email)}</b><br><small style="color:var(--mut)">Verified · login codes are ON</small></div><button class="btn btn-d" onclick="rmEmail()">Remove</button></div>`:`<div style="color:var(--mut);font-size:14px">❌ No verified email · login codes are OFF</div>`;
+  $('#emf').querySelector('button').textContent=ME.email_verified?'Change email':'Send verification code'}
+$('#pwf').onsubmit=async e=>{e.preventDefault();const f=e.target;$('#pwerr').textContent='';if(f.new.value!==f.new2.value)return $('#pwerr').textContent='New passwords don’t match';
+  try{const j=await api('/api/admin/me/password',{method:'PUT',body:JSON.stringify({current:f.current.value,new:f.new.value})});T=j.token;sessionStorage.setItem('vk_t',T);f.reset();toast('Password updated ✓')}catch(err){$('#pwerr').textContent=err.message}};
+$('#emf').onsubmit=async e=>{e.preventDefault();$('#emerr').textContent='';const b=e.target.querySelector('button');b.disabled=true;
+  try{await api('/api/admin/me/email',{method:'POST',body:JSON.stringify({email:e.target.email.value})});$('#emf').style.display='none';$('#emv').style.display='';toast('Code sent — check your inbox')}catch(err){$('#emerr').textContent=err.message}b.disabled=false};
+$('#emv').onsubmit=async e=>{e.preventDefault();$('#emerr').textContent='';
+  try{await api('/api/admin/me/email/verify',{method:'POST',body:JSON.stringify({code:e.target.code.value})});e.target.reset();$('#emv').style.display='none';$('#emf').style.display='';$('#emf').reset();ME=await api('/api/admin/me');account();toast('Email verified ✓ Login codes are on')}catch(err){$('#emerr').textContent=err.message}};
+async function rmEmail(){const pw=prompt('Enter your password to remove the email (login codes will turn off):');if(!pw)return;try{await api('/api/admin/me/email',{method:'DELETE',body:JSON.stringify({password:pw})});ME=await api('/api/admin/me');account();toast('Email removed')}catch(e){toast(e.message)}}
+// ---- team ----
+function team(us){$('#ulist').innerHTML=`<table><thead><tr><th>User</th><th>Role</th><th>Email (login codes)</th><th></th></tr></thead><tbody>${us.map(x=>`<tr><td><b>${esc(x.username)}</b>${x.id===ME.id?' <small style="color:var(--mut)">(you)</small>':''}</td>
+  <td><select class="search" style="min-width:0;padding:6px 8px" ${x.id===ME.id?'disabled':''} onchange="uSet(${x.id},{role:this.value})"><option value="admin" ${x.role==='admin'?'selected':''}>Admin</option><option value="cs" ${x.role==='cs'?'selected':''}>CS</option></select></td>
+  <td>${x.email_verified?'✅ '+esc(x.email):'<span style="color:var(--mut)">not verified</span>'}</td>
+  <td style="text-align:right;white-space:nowrap">${x.id===ME.id?'':`<button class="btn btn-o" onclick="uPw(${x.id},'${esc(x.username)}')">Reset password</button> ${x.email_verified?`<button class="btn btn-o" onclick="uSet(${x.id},{reset_email:1})">Reset email</button> `:''}<button class="btn btn-d" onclick="uDel(${x.id},'${esc(x.username)}')">Delete</button>`}</td></tr>`).join('')}</tbody></table>`}
+async function reTeam(){team(await api('/api/admin/users'))}
+async function uSet(id,b){try{await api('/api/admin/users/'+id,{method:'PUT',body:JSON.stringify(b)});toast('Updated');reTeam()}catch(e){toast(e.message);reTeam()}}
+function uPw(id,n){const pw=prompt('New password for '+n+' (min 8 characters):');if(pw)uSet(id,{password:pw})}
+async function uDel(id,n){if(!confirm('Delete '+n+'? They lose access immediately.'))return;try{await api('/api/admin/users/'+id,{method:'DELETE'});toast('Deleted');reTeam()}catch(e){toast(e.message)}}
+$('#uf').onsubmit=async e=>{e.preventDefault();try{await api('/api/admin/users',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();toast('Member added');reTeam()}catch(err){toast(err.message)}};
 function dash(s){
   $('#k1').textContent=fmt(s.value);$('#k2').textContent=s.orders;$('#k3').textContent=fmt(s.completed_value)+' · '+s.completed;$('#k4').textContent=s.new_orders;
   $('#ncnt').textContent=s.new_orders;$('#ncnt').style.display=s.new_orders?'':'none';
@@ -217,14 +290,14 @@ const STS=['new','contacted','completed','cancelled'];
 function table(list,full){
   if(!list.length)return '<div class="empty">No orders yet. They will appear here as soon as customers order.</div>';
   return `<table><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th></tr></thead><tbody>${list.map(o=>`
-  <tr class="o" onclick="tog('${o.id}',this)"><td><b>${esc(o.id)}</b></td><td>${dt(o.created_at)}</td><td>${esc(o.first_name)} ${esc(o.last_name)}<br><small style="color:var(--mut)">${esc(o.email)}</small></td>
+  <tr class="o" onclick="tog('${o.id}',this)"><td><b>${esc(o.id)}</b><span class="lang">${esc((o.lang||'en').toUpperCase())}</span></td><td>${dt(o.created_at)}</td><td>${esc(o.first_name)} ${esc(o.last_name)}<br><small style="color:var(--mut)">${esc(o.email)}</small></td>
   <td>${o.items.map(i=>esc(i.name)+' ×'+i.qty).join('<br>')}</td><td><b>${fmt(o.total)}</b></td>
   <td onclick="event.stopPropagation()">${full?`<select class="search" style="min-width:0;padding:6px 8px" onchange="setSt('${o.id}',this.value)">${STS.map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select>`:`<span class="st ${o.status}">${o.status}</span>`}</td></tr>
   <tr class="detail" id="d-${o.id}" style="display:none"><td colspan="6"><div class="dgrid">
    <div><b>Contact</b>${esc(o.email)}<br>${esc(o.phone)||'—'}<br>Confirmation email: ${o.email_sent?'✅ sent':'❌ not sent'}</div>
    <div><b>Billing</b>${esc(o.first_name)} ${esc(o.last_name)}${o.company?'<br>'+esc(o.company):''}<br>${esc(o.address)}<br>${esc(o.zip)} ${esc(o.city)}, ${esc(o.country)}</div>
    <div><b>Items</b>${o.items.map(i=>`${esc(i.name)} ×${i.qty} — ${fmt(i.price*i.qty)}<br><small style="color:var(--mut)">SKU ${esc(i.sku)} · ${esc(i.price_id)}</small>`).join('<br>')}${o.notes?`<br><b style="margin-top:8px">Note</b>${esc(o.notes)}`:''}
-   ${full?`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-o" href="mailto:${esc(o.email)}?subject=Your order ${esc(o.id)}">Email</a>${o.phone?`<a class="btn btn-o" target="_blank" href="https://wa.me/${esc(o.phone.replace(/\D/g,''))}">WhatsApp</a>`:''}<button class="btn btn-d" onclick="delO('${o.id}')">Delete</button></div>`:''}</div>
+   ${full?`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-o" href="mailto:${esc(o.email)}?subject=Your order ${esc(o.id)}">Email</a>${o.phone?`<a class="btn btn-o" target="_blank" href="https://wa.me/${esc(o.phone.replace(/\D/g,''))}">WhatsApp</a>`:''}<button class="btn btn-d admonly" onclick="delO('${o.id}')">Delete</button></div>`:''}</div>
   </div></td></tr>`).join('')}</tbody></table>`;
 }
 function tog(id){const r=document.querySelectorAll('#d-'+CSS.escape(id));r.forEach(x=>x.style.display=x.style.display==='none'?'':'none')}
@@ -240,8 +313,9 @@ function products(){$('#plist').innerHTML=P.map(p=>`<div class="pc"><div class="
   <div class="r"><div><b style="font-size:18px">${fmt(p.price)}</b> ${p.compare_price?`<s style="color:#a39dbb;font-size:13px">${fmt(p.compare_price)}</s>`:''}<div class="av ${p.available?'y':'n'}">${p.available?'● Available':'● Not available'}</div></div><button class="btn btn-o" onclick="edit(${p.id})">Edit</button></div></div></div>`).join('')||'<div class="empty">No products. Add your first one.</div>'}
 function edit(id){
   cur=id?P.find(p=>p.id===id):null;const f=$('#pf');f.reset();$('#pft').textContent=cur?'Edit product':'Add product';$('#pdel').style.visibility=cur?'visible':'hidden';
-  if(cur)['name','sku','price_id','price','compare_price','short','description','badge','sort'].forEach(k=>f[k].value=cur[k]??'');
+  if(cur)['name','sku','price_id','price','compare_price','short','description','badge','sort','short_ro','short_ru','description_ro','description_ru','badge_ro','badge_ru'].forEach(k=>f[k].value=cur[k]??'');
   f.available.checked=cur?!!cur.available:true;media={key:cur?.media_key||null,type:cur?.media_type||null};prev();$('#ov').classList.add('on')}
+document.querySelectorAll('#lt button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#lt button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.lp').forEach(p=>p.style.display=p.dataset.l===b.dataset.l?'':'none')});
 function closeM(){$('#ov').classList.remove('on')}
 $('#ov').onclick=e=>{if(e.target.id==='ov')closeM()};
 function prev(){const p=$('#prev');if(!media.key){p.style.display='none';p.innerHTML='';return}
@@ -257,7 +331,7 @@ $('#pf').onsubmit=async e=>{e.preventDefault();const f=e.target,b=Object.fromEnt
 $('#pdel').onclick=async()=>{if(!cur||!confirm('Delete '+cur.name+'? It disappears from the store.'))return;await api('/api/admin/products/'+cur.id,{method:'DELETE'});closeM();P=await api('/api/admin/products');products();toast('Product deleted')};
 function fillSettings(){const f=$('#sf');['store_name','currency','brevo_key','sender_email','sender_name','notify_email'].forEach(k=>f[k].value=ST[k]||'')}
 $('#sf').onsubmit=async e=>{e.preventDefault();try{await api('/api/admin/settings',{method:'PUT',body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});ST=await api('/api/admin/settings');fillSettings();toast('Settings saved')}catch(err){toast(err.message)}};
-async function testEmail(){const to=$('#te').value;if(!to)return toast('Enter an email');try{await api('/api/admin/test-email',{method:'POST',body:JSON.stringify({to})});toast('Test email sent ✓')}catch(e){toast('Not sent — check Brevo key and verified sender')}}
+async function testEmail(){const to=$('#te').value;if(!to)return toast('Enter an email');try{await api('/api/admin/test-email',{method:'POST',body:JSON.stringify({to,lang:$('#tl').value})});toast('Test email sent ✓')}catch(e){toast('Not sent — check Brevo key and verified sender')}}
 if(T)start();
 </script>
 </body>
