@@ -230,7 +230,7 @@ function paintAllOwn() { for (let i = 0; i < N; i++) paintOwn(i); }
 let heatList = [], heatSet = new Uint8Array(0);
 function heat(i, war) { const p = pix(i); heatData[p] = 255; if (war) heatData[p + 1] = Math.max(heatData[p + 1], 190); if (!heatSet[i]) { heatSet[i] = 1; heatList.push(i); } heatDirty = true; }
 function decayHeat(dt) {
-  if (!heatList.length) return; const dr = 255 * dt / 2.2, dg = 255 * dt / 40; const keep = [];
+  if (!heatList.length) return; const dr = 255 * dt / 2.2, dg = 255 * dt / 25; const keep = [];
   for (const i of heatList) { const p = pix(i); heatData[p] = Math.max(0, heatData[p] - dr); heatData[p + 1] = Math.max(0, heatData[p + 1] - dg); if (heatData[p] > 0 || heatData[p + 1] > 0) keep.push(i); else heatSet[i] = 0; }
   heatList = keep; heatDirty = true;
 }
@@ -583,10 +583,10 @@ col = mix(col, bc, bd * owned * bw);
 vec4 hv = texture2D(uHeat, vMapUv);
 float pulse = .55 + .45 * sin(uTime * 7. + tc.x * .9 + tc.y * .7);
 col += vec3(1., .5, .22) * hv.r * pulse * .5;
-float f2 = 2.2; vec4 q1 = texture2D(uOwn, uw + vec2(uTex.x*f2,0.)), q2 = texture2D(uOwn, uw - vec2(uTex.x*f2,0.)), q3 = texture2D(uOwn, uw + vec2(0.,uTex.y*f2)), q4 = texture2D(uOwn, uw - vec2(0.,uTex.y*f2));
+float f2 = 1.3; vec4 q1 = texture2D(uOwn, uw + vec2(uTex.x*f2,0.)), q2 = texture2D(uOwn, uw - vec2(uTex.x*f2,0.)), q3 = texture2D(uOwn, uw + vec2(0.,uTex.y*f2)), q4 = texture2D(uOwn, uw - vec2(0.,uTex.y*f2));
 float near = step(.003, distance(o,q1)+distance(o,q2)+distance(o,q3)+distance(o,q4));
 float zig = abs(fract(tc.x * 1.7 + tc.y * .35 + sin(tc.y * 2.1) * .25) - .5) * 2.;
-float tr = (1. - smoothstep(.07, .16, abs(zig - .5))) * near * (1. - bd);
+float tr = (1. - smoothstep(.05, .11, abs(zig - .5))) * near * (1. - bd);
 col = mix(col, vec3(.22,.18,.14), tr * hv.g * .8);
 col = mix(col, col * .82, hv.g * near * .4);
 vec4 ov = texture2D(uOv, vMapUv); col = mix(col, ov.rgb, ov.a * .8);
