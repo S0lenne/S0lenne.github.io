@@ -3,135 +3,148 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Pixel Dominion 3D — build, trade, ally, conquer</title>
-<meta name="description" content="Real-time 3D strategy in your browser: grow cities, build factories and military bases, make alliances and conquer the map.">
+<title>Dominion — real-world 3D strategy</title>
+<meta name="description" content="Real-time 3D grand strategy on the real world map. Build cities, factories, ports and bases, connect them by road and rail, command fleets and forge alliances.">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <style>
-:root{--pn:#18252d;--pn2:#21323c;--ln:rgba(255,255,255,.09);--tx:#eef2f0;--mu:#93a4a9;--sand:#e8c47a;--teal:#33b7a6;--red:#e5584b;--blue:#4aa3e0;--grn:#7ccf6b}
+/* 5-colour palette: ink, teal (friendly), gold (you / collectibles), coral (danger), ivory (text) */
+:root{--ink:#1B263B;--teal:#2A9D8F;--gold:#E9C46A;--coral:#E76F51;--ivory:#F1FAEE;--ink2:#243349;--ink3:#14203a;--ln:rgba(241,250,238,.10);--mu:rgba(241,250,238,.58)}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden;background:#0f1a20;color:var(--tx);font-family:Barlow,system-ui,sans-serif;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;touch-action:none}
+html,body{height:100%;overflow:hidden;background:var(--ink3);color:var(--ivory);font-family:Barlow,system-ui,sans-serif;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;touch-action:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .cd{font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.6px}
-#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
 .hide{display:none!important}
-.pn{background:linear-gradient(180deg,rgba(33,50,60,.96),rgba(24,37,45,.96));border:1px solid var(--ln);border-radius:12px;box-shadow:0 8px 26px rgba(0,0,0,.35)}
-#top{position:fixed;top:0;left:0;right:0;height:56px;z-index:10;display:flex;align-items:center;gap:8px;padding:0 10px;background:linear-gradient(180deg,rgba(17,27,33,.97),rgba(17,27,33,.88));border-bottom:2px solid rgba(232,196,122,.35)}
-.flag{display:flex;align-items:center;gap:9px;padding-right:12px;border-right:1px solid var(--ln);height:40px}
-.flag i{width:28px;height:20px;border-radius:3px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
-.flag b{font-size:19px;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.res{display:flex;align-items:center;gap:7px;padding:5px 10px;border-radius:9px;background:rgba(255,255,255,.05);min-width:0}
+.pn{background:linear-gradient(180deg,rgba(36,51,73,.97),rgba(27,38,59,.97));border:1px solid var(--ln);border-radius:12px;box-shadow:0 10px 30px rgba(5,10,20,.45)}
+#top{position:fixed;top:0;left:0;right:0;height:56px;z-index:10;display:flex;align-items:center;gap:8px;padding:0 10px;background:linear-gradient(180deg,rgba(20,32,58,.97),rgba(20,32,58,.86));border-bottom:2px solid rgba(233,196,106,.4)}
+.flag{display:flex;align-items:center;gap:9px;padding-right:12px;border-right:1px solid var(--ln);height:40px;cursor:pointer}
+.flag i{width:28px;height:20px;border-radius:3px;background:var(--gold);box-shadow:inset 0 0 0 2px rgba(255,255,255,.3)}
+.flag b{font-size:19px;max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--gold)}
+.res{display:flex;align-items:center;gap:7px;padding:5px 10px;border-radius:9px;background:rgba(241,250,238,.05);min-width:0}
 .res svg{width:20px;height:20px;flex:none}
 .res div{line-height:1.05}.res b{font-size:17px;font-variant-numeric:tabular-nums;display:block}.res small{font-size:11px;color:var(--mu);font-weight:600}
 .sp{flex:1}
 .clock{display:flex;align-items:center;gap:4px;background:rgba(0,0,0,.25);border-radius:10px;padding:4px}
 .clock span{padding:0 10px;font-size:17px;min-width:84px;text-align:center}
 .clock button{width:32px;height:30px;border-radius:7px;display:grid;place-items:center;color:var(--mu);font-weight:700}
-.clock button.on{background:var(--sand);color:#1b2328}
+.clock button.on{background:var(--gold);color:var(--ink)}
 .tb{display:flex;gap:6px}
-.tb button{height:40px;padding:0 13px;border-radius:9px;background:rgba(255,255,255,.06);display:flex;align-items:center;gap:7px;font-size:15px;position:relative}
-.tb button:hover{background:rgba(255,255,255,.12)}
+.tb button{height:40px;padding:0 13px;border-radius:9px;background:rgba(241,250,238,.06);display:flex;align-items:center;gap:7px;font-size:15px;position:relative}
+.tb button:hover{background:rgba(241,250,238,.12)}
 .tb button svg{width:18px;height:18px}
-.dot{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px #17242b}
-#cease{position:fixed;top:66px;left:50%;translate:-50% 0;z-index:9;padding:8px 18px;font-size:16px;color:var(--sand);pointer-events:none}
-#build{position:fixed;left:50%;bottom:12px;translate:-50% 0;z-index:10;display:flex;align-items:flex-end;gap:10px;padding:10px 14px 12px}
-.bb{display:flex;flex-direction:column;align-items:center;gap:5px;width:74px}
-.bb .ic{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#3a5260,#1d2c35);box-shadow:inset 0 0 0 3px rgba(232,196,122,.55),0 4px 10px rgba(0,0,0,.4);transition:transform .12s,box-shadow .12s}
-.bb .ic svg{width:28px;height:28px}
+.dot{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 2px var(--ink)}
+#cease{position:fixed;top:66px;left:50%;translate:-50% 0;z-index:9;padding:8px 18px;font-size:16px;color:var(--gold);pointer-events:none}
+#build{position:fixed;left:50%;bottom:12px;translate:-50% 0;z-index:10;display:flex;align-items:flex-end;gap:8px;padding:10px 14px 12px}
+.bb{display:flex;flex-direction:column;align-items:center;gap:5px;width:70px;position:relative}
+.bb .ic{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#33496a,#1B263B);box-shadow:inset 0 0 0 3px rgba(233,196,106,.55),0 4px 10px rgba(0,0,0,.45);transition:transform .12s,box-shadow .12s}
+.bb .ic svg{width:27px;height:27px}
 .bb:hover .ic{transform:translateY(-2px)}
-.bb.on .ic{box-shadow:inset 0 0 0 3px var(--sand),0 0 0 4px rgba(232,196,122,.35),0 4px 12px rgba(0,0,0,.5);background:radial-gradient(circle at 35% 30%,#5d6e4a,#2c3a2a)}
+.bb.on .ic{box-shadow:inset 0 0 0 3px var(--gold),0 0 0 4px rgba(233,196,106,.35),0 4px 12px rgba(0,0,0,.5);background:radial-gradient(circle at 35% 30%,#3b6b67,#1f3c44)}
 .bb.off{opacity:.42}
-.bb span{font-size:13px;font-weight:700;line-height:1}.bb em{font-style:normal;font-size:12px;color:var(--sand);font-weight:700}
+.bb span{font-size:13px;font-weight:700;line-height:1}.bb em{font-style:normal;font-size:12px;color:var(--gold);font-weight:700}
+.bb kbd{position:absolute;top:-4px;right:6px;font:700 10px Barlow;background:var(--ink);border:1px solid var(--ln);border-radius:4px;padding:0 4px;color:var(--mu)}
 .sep{width:1px;align-self:stretch;background:var(--ln);margin:0 2px}
 .send{display:flex;flex-direction:column;gap:6px;width:170px;padding-bottom:2px}
-.send label{font-size:13px;color:var(--mu);display:flex;justify-content:space-between}.send label b{color:var(--sand);font-size:15px}
-.send input{width:100%;accent-color:var(--sand)}
-.send .q{display:flex;gap:4px}.send .q button{flex:1;padding:4px 0;border-radius:6px;background:rgba(255,255,255,.07);font-size:12px;font-weight:700}.send .q button.on{background:var(--sand);color:#1b2328}
-#hint{position:fixed;left:50%;bottom:118px;translate:-50% 0;z-index:9;padding:8px 16px;font-size:15px;pointer-events:none;color:var(--sand)}
-#side{position:fixed;top:68px;right:10px;bottom:120px;width:340px;z-index:11;display:flex;flex-direction:column;overflow:hidden}
+.send label{font-size:13px;color:var(--mu);display:flex;justify-content:space-between}.send label b{color:var(--gold);font-size:15px}
+.send input{width:100%;accent-color:var(--gold)}
+.send .q{display:flex;gap:4px}.send .q button{flex:1;padding:4px 0;border-radius:6px;background:rgba(241,250,238,.07);font-size:12px;font-weight:700}.send .q button.on{background:var(--gold);color:var(--ink)}
+#hint{position:fixed;left:50%;bottom:118px;translate:-50% 0;z-index:9;padding:8px 16px;font-size:15px;pointer-events:none;color:var(--gold)}
+#side{position:fixed;top:68px;right:10px;bottom:120px;width:345px;z-index:11;display:flex;flex-direction:column;overflow:hidden}
 #side .hd{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--ln);background:rgba(0,0,0,.18)}
 #side .hd h3{font-size:22px;flex:1;line-height:1}
-#side .x{width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,.07);font-size:18px}
+#side .x{width:32px;height:32px;border-radius:8px;background:rgba(241,250,238,.07);font-size:18px}
 #sb{flex:1;overflow-y:auto;padding:14px 16px}
-#sb::-webkit-scrollbar{width:6px}#sb::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:6px}
-.sec{margin-bottom:16px}.sec>h4{font-size:14px;color:var(--sand);margin-bottom:8px}
-.kv{display:flex;justify-content:space-between;font-size:14px;padding:4px 0;color:var(--mu)}.kv b{color:var(--tx);font-variant-numeric:tabular-nums}
-.prog{height:8px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;margin:6px 0}.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),#69e0c9)}
-.lv{display:flex;gap:3px;margin:6px 0 2px}.lv i{flex:1;height:7px;border-radius:2px;background:rgba(255,255,255,.1)}.lv i.f{background:var(--sand)}
-.act{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-radius:10px;background:rgba(255,255,255,.06);margin-top:7px;font-weight:600;font-size:14.5px;text-align:left}
-.act:hover{background:rgba(255,255,255,.11)}.act em{font-style:normal;color:var(--sand);font-weight:700;white-space:nowrap}
-.act.g{background:rgba(51,183,166,.18)}.act.g:hover{background:rgba(51,183,166,.28)}
-.act.r{background:rgba(229,88,75,.18)}.act.r:hover{background:rgba(229,88,75,.3)}
+#sb::-webkit-scrollbar{width:6px}#sb::-webkit-scrollbar-thumb{background:rgba(241,250,238,.15);border-radius:6px}
+.sec{margin-bottom:16px}.sec>h4{font-size:14px;color:var(--gold);margin-bottom:8px}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:4px 0;color:var(--mu)}.kv b{color:var(--ivory);font-variant-numeric:tabular-nums;text-align:right}
+.prog{height:8px;border-radius:6px;background:rgba(241,250,238,.08);overflow:hidden;margin:6px 0}.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),#5cc9bb)}
+.lv{display:flex;gap:3px;margin:6px 0 2px}.lv i{flex:1;height:7px;border-radius:2px;background:rgba(241,250,238,.1)}.lv i.f{background:var(--gold)}
+.act{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-radius:10px;background:rgba(241,250,238,.06);margin-top:7px;font-weight:600;font-size:14.5px;text-align:left}
+.act:hover{background:rgba(241,250,238,.11)}.act em{font-style:normal;color:var(--gold);font-weight:700;white-space:nowrap}
+.act.g{background:rgba(42,157,143,.2)}.act.g:hover{background:rgba(42,157,143,.32)}
+.act.r{background:rgba(231,111,81,.2)}.act.r:hover{background:rgba(231,111,81,.32)}
 .act[disabled]{opacity:.4;pointer-events:none}
 .act small{display:block;font-weight:500;color:var(--mu);font-size:12.5px}
 .mods{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}
-.mod{background:rgba(255,255,255,.05);border-radius:10px;padding:10px 8px;text-align:center}
+.mod{background:rgba(241,250,238,.05);border-radius:10px;padding:10px 8px;text-align:center}
 .mod svg{width:26px;height:26px;margin:0 auto 4px;display:block}
 .mod b{display:block;font-size:15px}.mod small{display:block;color:var(--mu);font-size:11.5px;margin-bottom:6px;min-height:28px}
-.mod button{width:100%;padding:6px 4px;border-radius:7px;background:var(--sand);color:#1b2328;font-weight:700;font-size:12.5px}
-.mod button[disabled]{background:rgba(255,255,255,.1);color:var(--mu)}
-.nat{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;background:rgba(255,255,255,.04);margin-bottom:6px;cursor:pointer}
-.nat:hover{background:rgba(255,255,255,.09)}
+.mod button{width:100%;padding:6px 4px;border-radius:7px;background:var(--gold);color:var(--ink);font-weight:700;font-size:12.5px}
+.mod button[disabled]{background:rgba(241,250,238,.1);color:var(--mu)}
+.nat{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;background:rgba(241,250,238,.04);margin-bottom:6px;cursor:pointer}
+.nat:hover{background:rgba(241,250,238,.09)}
 .nat i{width:14px;height:14px;border-radius:4px;flex:none}
 .nat .nm{flex:1;min-width:0}.nat .nm b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nat .nm small{color:var(--mu);font-size:12px}
-.ties{display:flex;gap:4px}.ties span{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:rgba(255,255,255,.06);opacity:.3;filter:grayscale(1)}.ties span.y{opacity:1;filter:none;background:rgba(51,183,166,.25)}
-.ties svg{width:14px;height:14px}
-.relb{height:6px;border-radius:4px;background:rgba(255,255,255,.08);position:relative;margin-top:5px;overflow:hidden}
+.ties{display:flex;gap:4px}.ties span{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:rgba(241,250,238,.06);opacity:.28;filter:grayscale(1);font-size:12px}.ties span.y{opacity:1;filter:none;background:rgba(42,157,143,.28)}
+.relb{height:6px;border-radius:4px;background:rgba(241,250,238,.08);position:relative;margin-top:5px;overflow:hidden}
 .relb i{position:absolute;top:0;bottom:0}
-.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.08);margin:2px 3px 0 0}
-.tag.al{background:rgba(232,196,122,.2);color:var(--sand)}.tag.war{background:rgba(229,88,75,.25);color:#ff9d93}
-.inp{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--ln);background:rgba(0,0,0,.25);color:var(--tx);font:inherit;font-size:15px;outline:none}
-#notes{position:fixed;top:68px;left:10px;z-index:9;display:flex;flex-direction:column;gap:7px;width:320px;max-height:calc(100% - 200px);overflow:hidden}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(241,250,238,.08);margin:2px 3px 0 0}
+.tag.al{background:rgba(233,196,106,.2);color:var(--gold)}.tag.war{background:rgba(231,111,81,.28);color:#ffb09b}
+.inp{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--ln);background:rgba(0,0,0,.25);color:var(--ivory);font:inherit;font-size:15px;outline:none}
+.srch{margin-bottom:10px}
+#notes{position:fixed;top:68px;left:10px;z-index:9;display:flex;flex-direction:column;gap:7px;width:320px;max-height:calc(100% - 330px);overflow:hidden}
 .nt{display:flex;gap:10px;padding:10px 12px;font-size:13.5px;align-items:flex-start;animation:ni .3s ease;transition:opacity .5s}
 @keyframes ni{from{opacity:0;transform:translateX(-16px)}}
-.nt .ni{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;background:rgba(255,255,255,.08);font-size:15px}
+.nt .ni{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;background:rgba(241,250,238,.08);font-size:15px}
+.nt.bad .ni{background:rgba(231,111,81,.3)}.nt.good .ni{background:rgba(42,157,143,.3)}
 .nt b{display:block;font-size:14.5px}.nt p{color:var(--mu);line-height:1.35}
-.nt .bt{display:flex;gap:6px;margin-top:7px}.nt .bt button{padding:6px 12px;border-radius:7px;font-weight:700;font-size:12.5px;background:var(--teal);color:#06231f}.nt .bt button+button{background:rgba(255,255,255,.1);color:var(--tx)}
+.nt .bt{display:flex;gap:6px;margin-top:7px}.nt .bt button{padding:6px 12px;border-radius:7px;font-weight:700;font-size:12.5px;background:var(--teal);color:var(--ivory)}.nt .bt button+button{background:rgba(241,250,238,.1)}
 #ov{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}
-.lbl{position:absolute;left:0;top:0;text-align:center;font-family:'Barlow Condensed';font-weight:800;text-transform:uppercase;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.75),0 0 8px rgba(0,0,0,.45);white-space:nowrap;line-height:1;will-change:transform}
-.lbl small{display:block;font-family:Barlow;font-weight:700;text-transform:none;opacity:.92}
-.bdg{position:absolute;left:0;top:0;padding:1px 5px;border-radius:5px;font-size:10.5px;font-weight:800;background:rgba(15,25,30,.85);border:1px solid rgba(255,255,255,.2);white-space:nowrap;will-change:transform}
-.bub{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;width:40px;height:40px;border-radius:50% 50% 50% 4px;display:grid;place-items:center;background:var(--sand);box-shadow:0 4px 10px rgba(0,0,0,.45);will-change:transform}
-.bub span{font-weight:800;color:#1b2328;font-size:12.5px;transform:rotate(45deg)}
+.lbl{position:absolute;left:0;top:0;text-align:center;font-family:'Barlow Condensed';font-weight:800;text-transform:uppercase;color:var(--ivory);text-shadow:0 2px 3px rgba(10,16,30,.85),0 0 10px rgba(10,16,30,.5);white-space:nowrap;line-height:1;will-change:transform;letter-spacing:.06em}
+.lbl small{display:block;font-family:Barlow;font-weight:700;text-transform:none;opacity:.95;letter-spacing:0}
+.lbl.me{color:var(--gold)}.lbl.war{color:#ffb09b}
+.bdg{position:absolute;left:0;top:0;padding:1px 5px;border-radius:5px;font-size:10.5px;font-weight:800;background:rgba(20,32,58,.88);border:1px solid rgba(241,250,238,.2);white-space:nowrap;will-change:transform}
+.bub{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;width:44px;height:44px;border-radius:50% 50% 50% 4px;display:grid;place-items:center;background:var(--gold);box-shadow:0 0 0 3px rgba(233,196,106,.35),0 6px 14px rgba(0,0,0,.5);will-change:transform}
+.bub span{font-weight:800;color:var(--ink);font-size:12.5px;transform:rotate(45deg)}
 #tip{position:fixed;z-index:12;padding:7px 11px;font-size:13px;pointer-events:none;display:none;white-space:nowrap}
-#tip b{display:block;font-size:14px}#tip span{color:var(--mu)}
-.scr{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:radial-gradient(ellipse at 50% 20%,rgba(51,183,166,.18),transparent 60%),rgba(10,18,22,.8);overflow-y:auto}
-.card{width:100%;max-width:500px;padding:26px}
-.logo{font-family:'Barlow Condensed';font-weight:800;font-size:48px;line-height:.95;text-align:center;text-transform:uppercase;letter-spacing:1px}
-.logo span{color:var(--sand)}
-.sub{text-align:center;color:var(--mu);margin:10px 0 18px}
-.fl{font-size:13px;color:var(--sand);margin:14px 0 7px;font-family:'Barlow Condensed';font-weight:700;text-transform:uppercase;letter-spacing:.8px}
-.sw{display:flex;gap:7px;flex-wrap:wrap}.sw button{width:32px;height:32px;border-radius:8px;border:2px solid transparent}.sw button.on{border-color:#fff;box-shadow:0 0 0 2px var(--sand)}
-.seg{display:flex;background:rgba(0,0,0,.25);border-radius:10px;padding:3px;gap:3px}
-.seg button{flex:1;padding:9px 6px;border-radius:8px;font-weight:700;font-size:14px;color:var(--mu)}.seg button.on{background:var(--sand);color:#1b2328}
-.go{width:100%;margin-top:22px;padding:15px;border-radius:12px;background:var(--sand);color:#1b2328;font-family:'Barlow Condensed';font-weight:800;font-size:22px;text-transform:uppercase;letter-spacing:1px;box-shadow:0 5px 0 #a9873f}
-.go:active{transform:translateY(3px);box-shadow:0 2px 0 #a9873f}
-.how{margin-top:16px;font-size:13.5px;color:var(--mu);line-height:1.6}.how b{color:var(--tx)}
-#pick{position:fixed;top:70px;left:50%;translate:-50% 0;z-index:9;padding:12px 20px;font-size:18px;color:var(--sand);text-align:center}
-.big{font-family:'Barlow Condensed';font-weight:800;font-size:50px;text-align:center;text-transform:uppercase}
-.rs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}.rs div{background:rgba(255,255,255,.05);border-radius:10px;padding:10px 12px}.rs small{display:block;color:var(--mu);font-size:12px}.rs b{font-size:19px}
-#load{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:#0f1a20;font-family:'Barlow Condensed';font-size:22px;color:var(--sand);text-transform:uppercase;letter-spacing:2px;text-align:center;padding:20px}
+#tip b{display:block;font-size:14px}#tip span{display:block;color:var(--mu)}
+#tut{position:fixed;left:10px;bottom:128px;z-index:12;width:330px;padding:14px 16px}
+#tut .st{font-size:12px;color:var(--gold);font-weight:700;letter-spacing:.8px}
+#tut h5{font-size:20px;margin:4px 0 6px}#tut p{font-size:14px;color:var(--mu);line-height:1.45}
+#tut .dots{display:flex;gap:4px;margin-top:10px}#tut .dots i{flex:1;height:4px;border-radius:3px;background:rgba(241,250,238,.12)}#tut .dots i.f{background:var(--gold)}
+#tut .row{display:flex;justify-content:space-between;align-items:center;margin-top:10px}#tut .row button{font-size:13px;color:var(--mu);text-decoration:underline}
+.scr{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:radial-gradient(ellipse at 50% 15%,rgba(42,157,143,.22),transparent 60%),rgba(14,22,40,.78);overflow-y:auto}
+.card{width:100%;max-width:520px;padding:26px}
+.logo{font-family:'Barlow Condensed';font-weight:800;font-size:56px;line-height:.9;text-align:center;text-transform:uppercase;letter-spacing:3px}
+.logo span{color:var(--gold);display:block;font-size:20px;letter-spacing:6px;margin-top:6px}
+.sub{text-align:center;color:var(--mu);margin:12px 0 16px}
+.fl{font-size:13px;color:var(--gold);margin:14px 0 7px;font-family:'Barlow Condensed';font-weight:700;text-transform:uppercase;letter-spacing:.8px}
+.seg{display:flex;background:rgba(0,0,0,.25);border-radius:10px;padding:3px;gap:3px;flex-wrap:wrap}
+.seg button{flex:1;padding:9px 6px;border-radius:8px;font-weight:700;font-size:14px;color:var(--mu);min-width:60px}.seg button.on{background:var(--gold);color:var(--ink)}
+.go{width:100%;margin-top:22px;padding:15px;border-radius:12px;background:var(--gold);color:var(--ink);font-family:'Barlow Condensed';font-weight:800;font-size:22px;text-transform:uppercase;letter-spacing:1px;box-shadow:0 5px 0 #b38f3e}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 #b38f3e}
+.how{margin-top:16px;font-size:13.5px;color:var(--mu);line-height:1.6}.how b{color:var(--ivory)}
+.brief{font-size:15.5px;line-height:1.65;color:rgba(241,250,238,.85)}.brief b{color:var(--gold)}
+.brief ul{margin:12px 0 0 18px;color:var(--mu);font-size:14px}
+#pick{position:fixed;top:70px;left:50%;translate:-50% 0;z-index:9;padding:12px 20px;font-size:18px;color:var(--gold);text-align:center;pointer-events:none}
+.big{font-family:'Barlow Condensed';font-weight:800;font-size:54px;text-align:center;text-transform:uppercase}
+.rs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}.rs div{background:rgba(241,250,238,.05);border-radius:10px;padding:10px 12px}.rs small{display:block;color:var(--mu);font-size:12px}.rs b{font-size:19px}
+#load{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:var(--ink3);font-family:'Barlow Condensed';font-size:22px;color:var(--gold);text-transform:uppercase;letter-spacing:2px;text-align:center;padding:20px}
+#load .bar{width:220px;height:4px;border-radius:4px;background:rgba(241,250,238,.1);margin:14px auto 0;overflow:hidden}#load .bar i{display:block;height:100%;width:30%;background:var(--gold);animation:ld 1.1s ease-in-out infinite}
+@keyframes ld{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
 @media(max-width:860px){
  #top{height:auto;min-height:50px;flex-wrap:wrap;padding:6px;gap:5px}.flag{display:none}.res{padding:4px 7px}.res b{font-size:14px}.res small{display:none}.res svg{width:16px;height:16px}
  .clock span{min-width:56px;font-size:14px;padding:0 4px}.clock button{width:28px}.tb button{height:34px;padding:0 9px;font-size:13px}.tb button .t{display:none}.sp{display:none}
- #side{top:auto;left:6px;right:6px;bottom:186px;width:auto;max-height:46vh}
- #build{left:6px;right:6px;translate:none;bottom:6px;gap:4px;padding:8px;flex-wrap:wrap;justify-content:center}
- .bb{width:60px}.bb .ic{width:44px;height:44px}.bb .ic svg{width:22px;height:22px}.bb span{font-size:11px}.bb em{font-size:10.5px}
- .send{width:100%;order:9}.sep{display:none}#notes{width:auto;right:6px;top:90px;bottom:auto;max-height:24vh}.nt{padding:8px 10px;font-size:12.5px}.nt p{display:none}#hint{bottom:166px;font-size:13px}#cease{top:96px}
+ #side{top:auto;left:6px;right:6px;bottom:190px;width:auto;max-height:44vh}
+ #build{left:6px;right:6px;translate:none;bottom:6px;gap:2px;padding:8px;flex-wrap:wrap;justify-content:center}
+ .bb{width:52px}.bb .ic{width:42px;height:42px}.bb .ic svg{width:21px;height:21px}.bb span{font-size:10.5px}.bb em{font-size:10px}.bb kbd{display:none}
+ .send{width:100%;order:9}.sep{display:none}#notes{width:auto;right:6px;top:90px;max-height:22vh}.nt{padding:8px 10px;font-size:12.5px}.nt p{display:none}#hint{bottom:190px;font-size:13px}#cease{top:96px}
+ #tut{left:6px;right:6px;width:auto;bottom:190px;padding:10px 12px}#tut h5{font-size:17px}#tut p{font-size:13px}
 }
 </style>
 </head>
 <body>
-<canvas id="gl"></canvas>
+<canvas id="gl" tabindex="0"></canvas>
 <div id="ov"></div>
-<div id="load">Loading 3D engine…</div>
+<div id="load"><div>Loading the world…<div class="bar"><i></i></div></div></div>
 
 <div id="top" class="hide">
-  <div class="flag"><i id="fl"></i><b class="cd" id="fn"></b></div>
-  <div class="res" title="Money"><svg viewBox="0 0 24 24" fill="none" stroke="#e8c47a" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.6-.6-3-1.6M12 6v2M12 16v2"/></svg><div><b id="rM">0</b><small id="rMi">+0/s</small></div></div>
-  <div class="res" title="Troops"><svg viewBox="0 0 24 24" fill="none" stroke="#ff8a7a" stroke-width="2"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><div><b id="rT">0</b><small id="rTi">/ 0</small></div></div>
-  <div class="res" title="Population"><svg viewBox="0 0 24 24" fill="none" stroke="#7cd3ff" stroke-width="2"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 19c.8-3.4 3.2-5 6-5s5.2 1.6 6 5M15 14.5c2.6-.3 4.8 1 5.5 4"/></svg><div><b id="rP">0</b><small id="rPi">+0/s</small></div></div>
-  <div class="res" title="Territory"><svg viewBox="0 0 24 24" fill="none" stroke="#9be07f" stroke-width="2"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg><div><b id="rL">0%</b><small id="rLi">goal 60%</small></div></div>
+  <div class="flag" id="flg"><i></i><b class="cd" id="fn"></b></div>
+  <div class="res" title="Money"><svg viewBox="0 0 24 24" fill="none" stroke="#E9C46A" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.6-.6-3-1.6M12 6v2M12 16v2"/></svg><div><b id="rM">0</b><small id="rMi">+0/s</small></div></div>
+  <div class="res" title="Troops"><svg viewBox="0 0 24 24" fill="none" stroke="#E76F51" stroke-width="2"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><div><b id="rT">0</b><small id="rTi">/ 0</small></div></div>
+  <div class="res" title="Population"><svg viewBox="0 0 24 24" fill="none" stroke="#2A9D8F" stroke-width="2"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 19c.8-3.4 3.2-5 6-5s5.2 1.6 6 5M15 14.5c2.6-.3 4.8 1 5.5 4"/></svg><div><b id="rP">0</b><small id="rPi">+0/s</small></div></div>
+  <div class="res" title="Territory"><svg viewBox="0 0 24 24" fill="none" stroke="#F1FAEE" stroke-width="2"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg><div><b id="rL">0%</b><small id="rLi">goal 60%</small></div></div>
   <div class="sp"></div>
   <div class="clock"><button id="cP" title="Pause (Space)">❚❚</button><span class="cd" id="day">Day 1</span><button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="3">3×</button></div>
   <div class="sp"></div>
@@ -145,31 +158,42 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 <div id="notes"></div>
 <div id="hint" class="pn hide"></div>
 <div id="tip" class="pn"></div>
+<div id="tut" class="pn hide"><div class="st cd" id="tuS"></div><h5 class="cd" id="tuH"></h5><p id="tuP"></p><div class="dots" id="tuD"></div><div class="row"><span style="font-size:12px;color:var(--mu)" id="tuK"></span><button id="tuX">Skip tutorial</button></div></div>
 
 <div id="side" class="pn hide"><div class="hd"><h3 class="cd" id="sT"></h3><button class="x" id="sX">✕</button></div><div id="sb"></div></div>
 
 <div id="build" class="pn hide">
-  <button class="bb" data-m="city"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#e8c47a" stroke-width="2"><path d="M3 21h18M5 21V10l5-3v14M10 21V4l7 3v14M14 9h1M14 12h1M14 15h1M7 13h1M7 16h1"/></svg></div><span class="cd">City</span><em id="cC">$0</em></button>
-  <button class="bb" data-m="fact"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#e8c47a" stroke-width="2"><path d="M3 21V11l5 3V11l5 3V11l5 3V4h3v17z"/><path d="M7 18h2M12 18h2"/></svg></div><span class="cd">Factory</span><em id="cF">$0</em></button>
-  <button class="bb" data-m="base"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#e8c47a" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M12 7l1.5 3 3.3.5-2.4 2.3.6 3.2-3-1.6-3 1.6.6-3.2L7.2 10.5 10.5 10z"/></svg></div><span class="cd">Mil. Base</span><em id="cB">$0</em></button>
-  <button class="bb" data-m="missile"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#ff8a7a" stroke-width="2"><path d="M14 3h7v7l-8 8-5-5z"/><path d="M8 13l-4 1-1 4 3-1M11 16l-1 4 4-1 1-3"/></svg></div><span class="cd">Missile</span><em id="cMs">locked</em></button>
+  <button class="bb" data-m="city"><kbd>C</kbd><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#E9C46A" stroke-width="2"><path d="M3 21h18M5 21V10l5-3v14M10 21V4l7 3v14M14 9h1M14 12h1M14 15h1M7 13h1M7 16h1"/></svg></div><span class="cd">City</span><em id="cC">$0</em></button>
+  <button class="bb" data-m="fact"><kbd>F</kbd><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#E9C46A" stroke-width="2"><path d="M3 21V11l5 3V11l5 3V11l5 3V4h3v17z"/><path d="M7 18h2M12 18h2"/></svg></div><span class="cd">Factory</span><em id="cF">$0</em></button>
+  <button class="bb" data-m="port"><kbd>P</kbd><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#E9C46A" stroke-width="2"><circle cx="12" cy="5" r="2"/><path d="M12 7v13M7 11h10M4 14c0 4 3.6 6 8 6s8-2 8-6"/></svg></div><span class="cd">Port</span><em id="cPo">$0</em></button>
+  <button class="bb" data-m="base"><kbd>B</kbd><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#E9C46A" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M12 7l1.5 3 3.3.5-2.4 2.3.6 3.2-3-1.6-3 1.6.6-3.2L7.2 10.5 10.5 10z"/></svg></div><span class="cd">Mil. Base</span><em id="cB">$0</em></button>
+  <button class="bb" data-m="missile"><kbd>M</kbd><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#E76F51" stroke-width="2"><path d="M14 3h7v7l-8 8-5-5z"/><path d="M8 13l-4 1-1 4 3-1M11 16l-1 4 4-1 1-3"/></svg></div><span class="cd">Missile</span><em id="cMs">locked</em></button>
+  <button class="bb" data-m="invade"><kbd>I</kbd><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#E76F51" stroke-width="2"><path d="M3 17l2 3h14l2-3zM6 17V9h12v8M12 9V4l5 3-5 2"/></svg></div><span class="cd">Invade</span><em id="cIv">by sea</em></button>
   <div class="sep"></div>
   <div class="send"><label class="cd">Send troops <b id="pv">40%</b></label><input type="range" id="pct" min="5" max="100" step="5" value="40"><div class="q" id="qb"><button data-v="25">25</button><button data-v="50">50</button><button data-v="75">75</button><button data-v="100">MAX</button></div></div>
 </div>
 
-<div id="pick" class="pn cd hide">Click any green land to found your capital</div>
+<div id="pick" class="pn cd hide">Choose your nation — click any country</div>
 
 <div class="scr hide" id="menu"><div class="card pn">
-  <div class="logo">Pixel<br><span>Dominion 3D</span></div>
-  <p class="sub">Grow cities. Build industry. Forge alliances. Conquer.</p>
-  <div class="fl">Nation name</div><input class="inp" id="nm" maxlength="16" placeholder="My Empire">
-  <div class="fl">Colour</div><div class="sw" id="sw"></div>
+  <div class="logo">Dominion<span>Real-world grand strategy</span></div>
+  <p class="sub">Lead a real country. Build, trade, ally — and outlast every rival.</p>
+  <div class="fl">Theatre</div><div class="seg" data-k="map"><button data-v="world" class="on">World</button><button data-v="europe">Europe</button><button data-v="americas">Americas</button><button data-v="asia">Asia</button><button data-v="africa">Africa</button></div>
   <div class="fl">Difficulty</div><div class="seg" data-k="diff"><button data-v="0">Easy</button><button data-v="1" class="on">Normal</button><button data-v="2">Hard</button></div>
-  <div class="fl">Map size</div><div class="seg" data-k="size"><button data-v="0">Small</button><button data-v="1" class="on">Medium</button><button data-v="2">Large</button></div>
-  <div class="fl">Rival nations</div><div class="seg" data-k="bots"><button data-v="5">5</button><button data-v="9" class="on">9</button><button data-v="14">14</button></div>
-  <div class="fl">Win when you own</div><div class="seg" data-k="win"><button data-v="0.5">50%</button><button data-v="0.6" class="on">60%</button><button data-v="0.75">75%</button></div>
-  <button class="go" id="start">Start campaign</button>
-  <div class="how"><b>Expand:</b> click land next to you to attack — troops push along the border. <b>Build</b> cities (population → troops, levels up to 10), factories (money) and military bases (protection radius, tanks, missiles, anti-missile). <b>Diplomacy:</b> embassies, trade deals, military pacts and alliances of up to 5 nations. Drag to move · right-drag / two fingers to rotate · scroll / pinch to zoom. <a href="classic.html" style="color:var(--sand)">Classic 2D version</a></div>
+  <div class="fl">Win when you control</div><div class="seg" data-k="win"><button data-v="0.4">40%</button><button data-v="0.6" class="on">60%</button><button data-v="0.8">80%</button></div>
+  <button class="go" id="start">Continue</button>
+  <div class="how"><b>Controls:</b> drag / WASD to move · right-drag or Q/E to rotate · scroll / pinch to zoom · Space pause · C F P B M I build tools · 1–4 troop share.</div>
+</div></div>
+
+<div class="scr hide" id="brief"><div class="card pn">
+  <div class="fl" style="margin-top:0">Briefing · Theatre <span id="bfT"></span></div>
+  <div class="big" style="font-size:40px;text-align:left">The board is set</div>
+  <div class="brief">
+    <p>The year is <b>2091</b>. The old world order has dissolved and every nation stands alone. You take command of one of them, and from here on the borders move only by <b>your decisions</b>.</p>
+    <ul><li>Every country starts with its real borders, a capital and an army.</li><li>The first <b>30 seconds are a ceasefire</b>: build your economy.</li><li>Win by controlling <b id="bfW">60%</b> of the theatre. Lose your last province and the game ends.</li></ul>
+    <p style="font-size:12.5px;color:var(--mu);margin-top:12px">A work of fiction: real borders are used only as a game board. Events, wars and alliances in the game don't reflect real-world politics or people.</p>
+  </div>
+  <button class="go" id="bfGo">Choose your nation</button>
 </div></div>
 
 <div class="scr hide" id="end"><div class="card pn">
