@@ -83,6 +83,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .tag.al{background:rgba(233,196,106,.2);color:var(--gold)}.tag.war{background:rgba(231,111,81,.28);color:#ffb09b}
 .inp{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--ln);background:rgba(0,0,0,.25);color:var(--ivory);font:inherit;font-size:15px;outline:none}
 .srch{margin-bottom:10px}
+#chL .nat b{font-size:16px}#chL .st{color:var(--gold);font-size:13px;letter-spacing:1px;white-space:nowrap}
 #notes{position:fixed;top:68px;left:10px;z-index:9;display:flex;flex-direction:column;gap:7px;width:320px;max-height:calc(100% - 330px);overflow:hidden}
 .nt{display:flex;gap:10px;padding:10px 12px;font-size:13.5px;align-items:flex-start;animation:ni .3s ease;transition:opacity .5s}
 @keyframes ni{from{opacity:0;transform:translateX(-16px)}}
@@ -180,6 +181,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
   <p class="sub">Lead a real country. Build, trade, ally — and outlast every rival.</p>
   <div class="fl">Theatre</div><div class="seg" data-k="map"><button data-v="world" class="on">World</button><button data-v="europe">Europe</button><button data-v="americas">Americas</button><button data-v="asia">Asia</button><button data-v="africa">Africa</button></div>
   <div class="fl">Difficulty</div><div class="seg" data-k="diff"><button data-v="0">Easy</button><button data-v="1" class="on">Normal</button><button data-v="2">Hard</button></div>
+  <div class="fl">Max alliance size</div><div class="seg" data-k="amax"><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button><button data-v="6" class="on">6</button></div>
   <div class="fl">Win when you control</div><div class="seg" data-k="win"><button data-v="0.4">40%</button><button data-v="0.6" class="on">60%</button><button data-v="0.8">80%</button></div>
   <button class="go" id="start">Continue</button>
   <div class="how"><b>Controls:</b> drag / WASD to move · right-drag or Q/E to rotate · scroll / pinch to zoom · Space pause · C F P B M I build tools · 1–4 troop share.</div>
@@ -194,6 +196,15 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
     <p style="font-size:12.5px;color:var(--mu);margin-top:12px">A work of fiction: real borders are used only as a game board. Events, wars and alliances in the game don't reflect real-world politics or people.</p>
   </div>
   <button class="go" id="bfGo">Choose your nation</button>
+</div></div>
+
+<div class="scr hide" id="choose"><div class="card pn" style="max-width:560px">
+  <div class="fl" style="margin-top:0">Theatre <span id="chT"></span></div>
+  <div class="big" style="font-size:40px;text-align:left">Choose your nation</div>
+  <input class="inp" id="chQ" placeholder="Search countries…" style="margin:12px 0 10px">
+  <div class="seg" id="chS" style="margin-bottom:10px"><button data-v="size" class="on">Largest</button><button data-v="easy">Easiest</button><button data-v="hard">Hardest</button><button data-v="az">A–Z</button></div>
+  <div id="chL" style="max-height:46vh;overflow-y:auto;padding-right:4px"></div>
+  <button class="go" id="chMap" style="background:rgba(241,250,238,.08);color:var(--ivory);box-shadow:none;font-size:18px">Pick on the map instead</button>
 </div></div>
 
 <div class="scr hide" id="end"><div class="card pn">

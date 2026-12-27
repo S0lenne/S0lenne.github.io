@@ -1,6 +1,8 @@
 // Dominion — real-world 3D grand strategy (original game code)
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as topojson from 'https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/+esm';
 
 const $ = s => document.querySelector(s);
@@ -24,7 +26,8 @@ const MAPS = {
   asia: { name: 'Asia', lon: [25, 150], lat: [-11, 62], tiles: 150000, minT: 14 },
   africa: { name: 'Africa', lon: [-19, 55], lat: [-36, 38], tiles: 130000, minT: 14 },
 };
-const cfg = { map: 'world', diff: 1, win: 0.6 };
+const cfg = { map: 'world', diff: 1, win: 0.6, amax: 6 };
+const AMX = () => cfg.amax;
 const DIFF = [{ inc: .75, agg: .5, think: 1.4, eco: .8 }, { inc: 1, agg: .75, think: 1, eco: 1 }, { inc: 1.2, agg: 1, think: .75, eco: 1.25 }];
 let FEATURES = null;
 async function loadWorld() {
@@ -122,7 +125,7 @@ function leaveAlliance(a) {
   const A = allyOf(a); if (!A) return; A.members = A.members.filter(m => m !== a); for (const m of A.members) addRel(a, m, -10);
   if (A.members.length < 2) { if (A.members.includes(me) && a !== me) note('⭐', `${A.name} dissolved`, 'Your alliance has no other members left.', null, 6); alliances = alliances.filter(x => x !== A); } relDirty = true;
 }
-function joinAlliance(a, A) { if (A.members.length >= 5 || A.members.includes(a)) return false; leaveAlliance(a); A.members.push(a); for (const m of A.members) if (m !== a) { setTie(a, m, TIE.DIP | TIE.MIL, true); addRel(a, m, 10); } relDirty = true; return true; }
+function joinAlliance(a, A) { if (A.members.length >= AMX() || A.members.includes(a)) return false; leaveAlliance(a); A.members.push(a); for (const m of A.members) if (m !== a) { setTie(a, m, TIE.DIP | TIE.MIL, true); addRel(a, m, 10); } relDirty = true; return true; }
 function newAlliance(founder, other, name) { const used = alliances.map(x => x.name); name = name || PACTS.find(p => !used.includes(p)) || ('League ' + (alliances.length + 1)); const A = { name, members: [] }; alliances.push(A); joinAlliance(founder, A); if (other != null) joinAlliance(other, A); return A; }
 function accepts(t, a, kind) {
   const T = nat[t], A = nat[a]; let s = R(a, t) + T.pers * .5 + (A.troops > T.troops * 1.5 ? 8 : 0) - (atWar(t, a) ? 40 : 0);
@@ -130,7 +133,7 @@ function accepts(t, a, kind) {
   if (kind === 'trade') return hasTie(a, t, TIE.DIP) && s > 0;
   if (kind === 'link') return hasTie(a, t, TIE.TRADE) && s > 18 && countB(t, 'city') > 0 && countB(a, 'city') > 0;
   if (kind === 'mil') return hasTie(a, t, TIE.DIP) && s > 25;
-  if (kind === 'ally') { const X = allyOf(a); if (X && X.members.length >= 5) return false; if (allyOf(t) && allyOf(t) !== X) return s > 75; if (X) { const avg = X.members.reduce((q, m) => q + R(m, t), 0) / X.members.length; s = Math.min(s, avg + 10); } return hasTie(a, t, TIE.MIL) && s > 40; }
+  if (kind === 'ally') { const X = allyOf(a); if (X && X.members.length >= AMX()) return false; if (allyOf(t) && allyOf(t) !== X) return s > 75; if (X) { const avg = X.members.reduce((q, m) => q + R(m, t), 0) / X.members.length; s = Math.min(s, avg + 10); } return hasTie(a, t, TIE.MIL) && s > 40; }
   return false;
 }
 const hasLink = (a, b) => links.some(l => (l.a === a && l.b === b) || (l.a === b && l.b === a));
@@ -147,6 +150,8 @@ const COST = {
   tank: l => Math.round(220 * Math.pow(1.45, l)), msl: l => Math.round(320 * Math.pow(1.45, l)), amd: l => Math.round(280 * Math.pow(1.45, l)),
   house: b => Math.round(80 + b.lvl * 70), strike: b => 90 + b.msl * 20, ship: o => Math.round(320 * Math.pow(1.35, ships.filter(s => s.owner === o && s.kind === 'war' && !s.dead).length)), shipUp: l => Math.round(200 * Math.pow(1.5, l)),
 };
+const maxHP = b => ({ city: 300 + b.lvl * 150, fact: 200 + b.lvl * 110, port: 220 + b.lvl * 110, base: 400 + b.lvl * 220 })[b.type];
+const levelUp = (b, k = 'lvl') => { const m0 = maxHP(b); b[k]++; b.hp += maxHP(b) - m0; };
 const factInc = l => .9 * Math.pow(l, 1.2), cityTroop = l => .6 * Math.pow(l, 1.35), portInc = l => .55 * l;
 const baseR = b => 6 + b.lvl * 1.4, baseDef = b => 1.25 + b.lvl * .1, amdR = b => 8 + b.amd * 2.5, amdP = b => Math.min(.95, .35 + b.amd * .06);
 const mslR = b => 22 + b.msl * 5, mslBlast = b => 2 + b.msl * .35, mslCD = b => 30 - b.msl * 1.6;
@@ -159,10 +164,10 @@ function canPlace(o, i, type) {
 }
 function place(o, type, i, free) {
   const n = nat[o], c = free ? 0 : COST[type](o); if (n.money < c || !canPlace(o, i, type)) return null;
-  n.money -= c; const b = { id: bld.length, type, owner: o, tile: i, lvl: 1, pop: type === 'city' ? 300 : 0, tank: 0, msl: 0, amd: 0, cd: 0, capital: !!free && type === 'city', water: type === 'port' ? portWater(i) : -1 };
+  n.money -= c; const b = { id: bld.length, type, owner: o, tile: i, lvl: 1, pop: type === 'city' ? 300 : 0, tank: 0, msl: 0, amd: 0, cd: 0, capital: !!free && type === 'city', water: type === 'port' ? portWater(i) : -1, cityB: [] }; b.hp = maxHP(b);
   bld.push(b); bAt[i] = b.id; if (type === 'base') recomputeProt(); makeMesh(b); netDirty = true; return b;
 }
-function destroyB(b) { b.dead = true; bAt[b.tile] = -1; removeMesh(b); if (b.type === 'base') recomputeProt(); if (sel && sel.b === b) closeSide(); netDirty = true; }
+function destroyB(b) { b.dead = true; bAt[b.tile] = -1; removeMesh(b); clearCity(b); if (b.type === 'base') recomputeProt(); if (sel && sel.b === b) closeSide(); netDirty = true; }
 function recomputeProt() {
   defMul.fill(1); protOwner.fill(-9);
   for (const b of bld) { if (b.dead || b.type !== 'base') continue; const r = baseR(b), x0 = tx(b.tile), y0 = ty(b.tile), m = baseDef(b);
@@ -170,7 +175,7 @@ function recomputeProt() {
 }
 function captureB(b, o) {
   if (b.type === 'base') { destroyB(b); return; }
-  b.owner = o; if (b.type === 'fact' || b.type === 'port') b.lvl = Math.max(1, b.lvl - 1); else { b.pop *= .6; b.lvl = cityLvl(b.pop); b.capital = false; }
+  b.owner = o; b.hp = maxHP(b) * .4; if (b.type === 'fact' || b.type === 'port') b.lvl = Math.max(1, b.lvl - 1); else { b.pop *= .6; b.lvl = cityLvl(b.pop); b.capital = false; syncCity(b, true); }
   makeMesh(b); netDirty = true;
 }
 
@@ -328,8 +333,9 @@ function impact(m) {
   if (m.target === me) note('💥', 'Missile strike!', `${nat[m.owner].name} hit you: −${fmt(loss)} troops.`, null, 5, 'bad'); if (m.owner === me) note('🎯', 'Strike confirmed', `${T.name} lost ${fmt(loss)} troops.`, null, 4, 'good');
 }
 function damageB(b, m) {
-  if (b.dead || b.owner === m.owner) return;
-  if (b.type === 'city') { b.pop *= .7; b.lvl = cityLvl(b.pop); } else if (b.type === 'fact' || b.type === 'port') b.lvl = Math.max(1, b.lvl - 1);
+  if (b.dead || b.owner === m.owner) return; b.hp -= 140 + m.lvl * 70; if (b.type === 'city') { b.pop *= .93; syncCity(b, true); }
+  if (b.hp > 0) return; b.hp = maxHP(b) * .5;
+  if (b.type === 'city') { b.pop *= .7; b.lvl = cityLvl(b.pop); syncCity(b, true); } else if (b.type === 'fact' || b.type === 'port') b.lvl = Math.max(1, b.lvl - 1);
   else { if (b.tank) b.tank--; else if (b.msl) b.msl--; else if (b.amd) b.amd--; else if (b.lvl > 1) b.lvl--; else return destroyB(b); recomputeProt(); }
   makeMesh(b);
 }
@@ -449,10 +455,10 @@ function thinkEco(B) {
   if (B.coast.length && ports < 1 + (B.tiles / 2500 | 0)) want.push('port'); if (time > cease && bases < Math.floor(B.tiles / 1600) + (B.tiles > 500 ? 1 : 0)) want.push('base');
   for (const t of want) { if (B.money >= COST[t](o)) { const i = t === 'port' ? (B.coast.length ? B.coast[(rnd() * B.coast.length) | 0] : -1) : pickOwn(B, j => canPlace(o, j, t)); if (i >= 0 && canPlace(o, i, t)) { place(o, t, i); return; } } }
   const mine = bld.filter(b => !b.dead && b.owner === o && b.type !== 'city'); if (!mine.length) return; const b = mine[(rnd() * mine.length) | 0];
-  if (b.type === 'fact' && b.lvl < 10 && B.money > COST.factUp(b.lvl) * 1.2) { B.money -= COST.factUp(b.lvl); b.lvl++; makeMesh(b); return; }
-  if (b.type === 'port' && b.lvl < 10 && B.money > COST.portUp(b.lvl) * 1.3) { B.money -= COST.portUp(b.lvl); b.lvl++; makeMesh(b); return; }
+  if (b.type === 'fact' && b.lvl < 10 && B.money > COST.factUp(b.lvl) * 1.2) { B.money -= COST.factUp(b.lvl); levelUp(b); makeMesh(b); return; }
+  if (b.type === 'port' && b.lvl < 10 && B.money > COST.portUp(b.lvl) * 1.3) { B.money -= COST.portUp(b.lvl); levelUp(b); makeMesh(b); return; }
   if (b.type === 'base') { const opts = []; if (b.lvl < 10) opts.push(['lvl', COST.baseUp(b.lvl)]); if (b.tank < b.lvl) opts.push(['tank', COST.tank(b.tank)]); if (b.msl < b.lvl && cfg.diff > 0) opts.push(['msl', COST.msl(b.msl)]); if (b.amd < b.lvl) opts.push(['amd', COST.amd(b.amd)]);
-    const op = opts[(rnd() * opts.length) | 0]; if (op && B.money > op[1] * 1.15) { B.money -= op[1]; b[op[0]]++; recomputeProt(); makeMesh(b); } }
+    const op = opts[(rnd() * opts.length) | 0]; if (op && B.money > op[1] * 1.15) { B.money -= op[1]; levelUp(b, op[0]); recomputeProt(); makeMesh(b); } }
 }
 function thinkDip(B) {
   const o = B.id, n = NN(), nb = adj[o] || {};
@@ -464,7 +470,7 @@ function thinkDip(B) {
       if (!hasTie(o, j, TIE.DIP) && r > -5) kind = 'dip'; else if (hasTie(o, j, TIE.DIP) && !hasTie(o, j, TIE.TRADE) && r > 15) kind = 'trade';
       else if (hasTie(o, j, TIE.TRADE) && !hasLink(o, j) && r > 28 && countB(o, 'city') && countB(j, 'city')) kind = 'link';
       else if (hasTie(o, j, TIE.TRADE) && !hasTie(o, j, TIE.MIL) && r > 40) kind = 'mil';
-      else if (hasTie(o, j, TIE.MIL) && !sameAlly(o, j) && r > 55 && !(allyOf(me) && allyOf(me).members.length >= 5) && !(allyOf(o) && allyOf(o).members.length >= 5)) kind = 'ally';
+      else if (hasTie(o, j, TIE.MIL) && !sameAlly(o, j) && r > 55 && !(allyOf(me) && allyOf(me).members.length >= AMX()) && !(allyOf(o) && allyOf(o).members.length >= AMX())) kind = 'ally';
       if (kind) { lastPropose = time; propose(o, kind); } continue;
     }
     if (!hasTie(o, j, TIE.DIP) && r > -10 && rnd() < .3) { setTie(o, j, TIE.DIP, true); continue; }
@@ -473,7 +479,7 @@ function thinkDip(B) {
     if (hasTie(o, j, TIE.TRADE) && !hasTie(o, j, TIE.MIL) && r > 35 && rnd() < .25) { setTie(o, j, TIE.MIL, true); continue; }
     if (hasTie(o, j, TIE.MIL) && r > 52 && !sameAlly(o, j) && rnd() < .2) { const A = allyOf(o), Bj = allyOf(j);
       if (!A && !Bj) { const X = newAlliance(o, j); if (adj[me] && (adj[me][o] || adj[me][j])) note('⭐', `${X.name} formed`, `${nat[o].name} and ${nat[j].name} became allies.`, null, 5); }
-      else if (A && !Bj && A.members.length < 5 && !A.members.includes(me)) joinAlliance(j, A); else if (!A && Bj && Bj.members.length < 5 && !Bj.members.includes(me)) joinAlliance(o, Bj); }
+      else if (A && !Bj && A.members.length < AMX() && !A.members.includes(me)) joinAlliance(j, A); else if (!A && Bj && Bj.members.length < AMX() && !Bj.members.includes(me)) joinAlliance(o, Bj); }
     if (r < -25 && hasTie(o, j, TIE.TRADE | TIE.MIL)) setTie(o, j, TIE.TRADE | TIE.MIL, false);
   }
   const A = allyOf(o); if (A) { const avg = A.members.filter(m => m !== o).reduce((q, m) => q + R(o, m), 0) / Math.max(1, A.members.length - 1); if (avg < 5) leaveAlliance(o); }
@@ -483,7 +489,7 @@ function propose(from, kind) { note('📜', `${nat[from].name} proposes ${KIND[k
 function acceptOffer(from, kind) {
   if (!nat[from].alive) return;
   if (kind === 'dip') setTie(from, me, TIE.DIP, true); else if (kind === 'trade') setTie(from, me, TIE.DIP | TIE.TRADE, true); else if (kind === 'mil') setTie(from, me, TIE.DIP | TIE.MIL, true); else if (kind === 'link') addLink(from, me);
-  else if (kind === 'ally') { const A = allyOf(me) || allyOf(from); if (A) { if (A.members.length >= 5) return note('⭐', 'Alliance is full', 'Max 5 members.', null, 4); joinAlliance(A.members.includes(me) ? from : me, A); } else newAlliance(me, from); }
+  else if (kind === 'ally') { const A = allyOf(me) || allyOf(from); if (A) { if (A.members.length >= AMX()) return note('⭐', 'Alliance is full', `Max ${AMX()} members.`, null, 4); joinAlliance(A.members.includes(me) ? from : me, A); } else newAlliance(me, from); }
   addRel(from, me, 6); note('✅', 'Agreement signed', `${KIND[kind]} with ${nat[from].name}.`, null, 4, 'good'); paintAllOwn(); refreshPanel();
 }
 // adjacency, centroids, samples, relations (1/s)
@@ -508,7 +514,7 @@ function tick(dt) {
   time += dt; for (let k = 0; k < warT.length; k++) if (warT[k] > 0) { warT[k] -= dt; if (warT[k] <= 0) relDirty = true; }
   aggregate();
   for (const N_ of nat) { if (!N_.alive) continue; const st = stats(N_); N_.troops = Math.min(st.maxT, N_.troops + st.troopInc * dt); N_.money += st.moneyInc * dt; N_.mInc = st.moneyInc; N_.pInc = st.popInc; N_.pop = st.pop; N_.peak = Math.max(N_.peak, N_.tiles); }
-  for (const b of bld) { if (b.dead) continue; if (b.type === 'city') { const pl = b.lvl; b.pop = Math.min(POP_CAP, b.pop + cityGrow(b) * dt); b.lvl = cityLvl(b.pop); if (b.lvl !== pl) { makeMesh(b); netDirty = true; if (b.owner === me) note('🏙️', `City grew to level ${b.lvl}`, 'More troops and a higher army limit.', null, 4, 'good'); } } if (b.cd > 0) b.cd -= dt; }
+  for (const b of bld) { if (b.dead) continue; if (b.hp < maxHP(b)) b.hp = Math.min(maxHP(b), b.hp + maxHP(b) * .003 * dt); if (b.type === 'city') { const pl = b.lvl; b.pop = Math.min(POP_CAP, b.pop + cityGrow(b) * dt); b.lvl = cityLvl(b.pop); if (b.lvl !== pl) b.hp += 150; if ((b.lots ? Math.min(cityTarget(b), b.lots.length) : -1) !== b.cityB.length || b.lvl !== pl) syncCity(b, true); if (b.lvl !== pl) { netDirty = true; if (b.owner === me) note('🏙️', `City grew to level ${b.lvl}`, 'More troops and a higher army limit.', null, 4, 'good'); } } if (b.cd > 0) b.cd -= dt; }
   for (const m of missiles) { if (m.done) continue; m.t += dt; if (m.icp && m.t >= m.dur * .62) { m.done = true; fxMissileEnd(m, true); if (m.target === me) note('🛡️', 'Missile intercepted', 'Your air defence shot it down.', null, 4, 'good'); else if (m.owner === me) note('🛡️', 'Missile intercepted', `${nat[m.target].name}'s air defence stopped it.`, null, 4, 'bad'); } else if (m.t >= m.dur) { m.done = true; impact(m); fxMissileEnd(m, false); } }
   missiles = missiles.filter(m => !m.done);
   stepAttacks(dt); stepShips(dt);
@@ -521,7 +527,7 @@ function tick(dt) {
 
 // ======================= RENDERING =======================
 let renderer, scene, camera, controls, terrain, water, sun, hemi, clouds = [], netMesh = null, mGroup, fxGroup, shipGroup;
-const MAT = {}, GEO = {}, TMP = new THREE.Vector3(), TMP2 = new THREE.Vector3(), TMPM = new THREE.Matrix4(), TMPQ = new THREE.Quaternion(), TMPS = new THREE.Vector3(), TMPC = new THREE.Color();
+const MAT = {}, GEO = {}, TMP = new THREE.Vector3(), TMP2 = new THREE.Vector3(), TMPM = new THREE.Matrix4(), TMPQ = new THREE.Quaternion(), TMPS = new THREE.Vector3(), TMPC = new THREE.Color(), TMPW = new THREE.Color(1, 1, 1);
 const U = { uTime: { value: 0 } };
 function initGL() {
   renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: true, powerPreference: 'high-performance' });
@@ -532,21 +538,23 @@ function initGL() {
   camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .5, 4000);
   controls = new MapControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = .09; controls.screenSpacePanning = false; controls.zoomToCursor = true;
   controls.maxPolarAngle = 1.2; controls.minDistance = 9; controls.zoomSpeed = 1.15; controls.rotateSpeed = .6; controls.panSpeed = 1.1;
-  hemi = new THREE.HemisphereLight(0xe8f4ff, 0x3b4a3a, 1.05); scene.add(hemi);
+  hemi = new THREE.HemisphereLight(0xe8f4ff, 0x3b4a3a, .8); scene.add(hemi);
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .45; pm.dispose();
   sun = new THREE.DirectionalLight(0xfff0d8, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0008; sun.shadow.normalBias = .02; scene.add(sun); scene.add(sun.target);
   mGroup = new THREE.Group(); fxGroup = new THREE.Group(); shipGroup = new THREE.Group(); scene.add(mGroup, fxGroup, shipGroup);
   GEO.box = new THREE.BoxGeometry(1, 1, 1); GEO.cyl = new THREE.CylinderGeometry(.5, .5, 1, 12); GEO.hex = new THREE.CylinderGeometry(1, 1.06, 1, 6); GEO.cone = new THREE.ConeGeometry(.5, 1, 10); GEO.sph = new THREE.SphereGeometry(.5, 14, 10); GEO.dish = new THREE.SphereGeometry(.5, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2.4);
   GEO.hull = (() => { const s = new THREE.Shape(); s.moveTo(-1, -.32); s.lineTo(.7, -.32); s.lineTo(1.15, 0); s.lineTo(.7, .32); s.lineTo(-1, .32); s.lineTo(-1.08, 0); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: .32, bevelEnabled: true, bevelSize: .04, bevelThickness: .04, bevelSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, -.05, 0); return g; })();
   const std = (c, r = .8, m = 0) => new THREE.MeshStandardMaterial({ color: new THREE.Color(css(c)), roughness: r, metalness: m });
   MAT.wall = std(PAL.ivory, .85); MAT.dark = std([60, 72, 92], .75); MAT.metal = std([160, 172, 180], .4, .5); MAT.pad = std([92, 104, 96], .95); MAT.mil = std([66, 92, 88], .8); MAT.glass = std([120, 180, 190], .25, .2); MAT.glass.emissive = new THREE.Color(0x0b2a33);
-  MAT.wood = std([150, 120, 90], .9); MAT.gold = std(PAL.gold, .5, .2); MAT.hullM = std([86, 98, 112], .5, .35);
+  MAT.wood = std([150, 120, 90], .9); MAT.asph = std([86, 92, 100], .95); MAT.conc = std([176, 178, 172], .9); MAT.roof = std([198, 204, 206], .55, .3); MAT.roofG = std([120, 150, 160], .45, .3); MAT.brick = std([150, 96, 78], .85); MAT.mil2 = std([104, 116, 98], .95); MAT.coralM = std(PAL.coral, .5); MAT.cont1 = std([42, 157, 143], .6); MAT.cont2 = std([231, 111, 81], .6); MAT.cont3 = std([200, 205, 210], .6); MAT.tankM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .3 });
+  GEO.ring = (() => { const g = new THREE.TorusGeometry(1, .025, 4, 6); g.rotateX(Math.PI / 2); g.rotateY(Math.PI / 6); return g; })(); GEO.prism = (() => { const g = new THREE.CylinderGeometry(.5, .5, 1, 3, 1); g.rotateZ(Math.PI / 2); g.rotateX(Math.PI / 6); g.scale(1, .9, 1); return g; })(); GEO.hangar = (() => { const g = new THREE.CylinderGeometry(1, 1, 2, 16, 1, false, 0, Math.PI); g.rotateZ(Math.PI / 2); g.rotateY(Math.PI / 2); return g; })(); MAT.gold = std(PAL.gold, .5, .2); MAT.hullM = std([86, 98, 112], .5, .35);
   // unit instancing (soldiers, tanks) — pooled
   const soldierG = new THREE.CapsuleGeometry(.09, .22, 2, 6); soldierG.translate(0, .2, 0);
-  const tankG = new THREE.BoxGeometry(.7, .22, .42); tankG.translate(0, .14, 0); const turG = new THREE.BoxGeometry(.32, .14, .26); turG.translate(-.03, .32, 0);
-  UNITS.sol = new THREE.InstancedMesh(soldierG, new THREE.MeshStandardMaterial({ roughness: .8 }), UNITS.MAXS); UNITS.tank = new THREE.InstancedMesh(tankG, new THREE.MeshStandardMaterial({ roughness: .6 }), UNITS.MAXT); UNITS.tur = new THREE.InstancedMesh(turG, new THREE.MeshStandardMaterial({ roughness: .6, color: 0x3c4c58 }), UNITS.MAXT);
-  for (const k of ['sol', 'tank', 'tur']) { UNITS[k].count = 0; UNITS[k].castShadow = true; UNITS[k].frustumCulled = false; UNITS[k].instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(UNITS[k]); }
+  GEO.tank = makeTankGeo();
+  UNITS.sol = new THREE.InstancedMesh(soldierG, new THREE.MeshStandardMaterial({ roughness: .8 }), UNITS.MAXS); UNITS.tank = new THREE.InstancedMesh(GEO.tank, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .3 }), UNITS.MAXT);
+  for (const k of ['sol', 'tank']) { UNITS[k].count = 0; UNITS[k].castShadow = true; UNITS[k].frustumCulled = false; UNITS[k].instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(UNITS[k]); }
   UNITS.sol.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(UNITS.MAXS * 3), 3); UNITS.tank.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(UNITS.MAXT * 3), 3);
-  initFX(); initClouds();
+  initFX(); initClouds(); initCity();
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 }
 let vG, VW, VH;
@@ -628,30 +636,135 @@ const natMat = o => { const k = 'n' + o; if (!MAT[k]) MAT[k] = new THREE.MeshSta
 function part(geo, mat, sx, sy, sz, x, y, z) { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y + sy / 2, z); m.castShadow = true; m.receiveShadow = true; return m; }
 const seedFrom = k => ((k * 9301 + 49297) % 233280) / 233280;
 function makeMesh(b) {
-  removeMesh(b); if (b.dead || !scene || !vG) return; const g = new THREE.Group(), nm = natMat(b.owner); wpos(b.tile, g.position);
+  removeMesh(b); if (b.dead || !scene || !vG) return; const g = new THREE.Group(), nm = natMat(b.owner); wpos(b.tile, g.position); const L = b.lvl;
   if (b.type === 'city') {
-    g.add(part(GEO.hex, MAT.pad, 2.1, .3, 2.1, 0, -.15, 0)); const n = Math.min(10, 1 + b.lvl), r = seedFrom(b.id);
-    for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + r * 6, rr = k === 0 ? 0 : .55 + (k % 3) * .35, h = .45 + (k === 0 ? b.lvl * .32 : (b.lvl * .14) * ((k * 37 % 10) / 10 + .4)), x = Math.cos(a) * rr, z = Math.sin(a) * rr, s = k === 0 ? .7 : .4;
-      g.add(part(GEO.box, k % 3 === 0 ? MAT.glass : MAT.wall, s, h, s, x, .15, z)); g.add(part(GEO.box, nm, s * 1.06, .1, s * 1.06, x, .15 + h, z)); }
-    if (b.capital) { g.add(part(GEO.cyl, MAT.metal, .06, 1.9, .06, .95, .15, -.95)); g.add(part(GEO.box, MAT.gold, .62, .38, .04, 1.27, 1.62, -.95)); }
-  } else if (b.type === 'fact') {
-    g.add(part(GEO.box, MAT.pad, 2.2, .25, 1.7, 0, -.1, 0)); g.add(part(GEO.box, MAT.wall, 1.7, .7, 1.1, -.1, .15, 0)); g.add(part(GEO.box, nm, 1.8, .14, 1.2, -.1, .85, 0));
-    const ch = 1 + Math.floor(b.lvl / 3.4); for (let k = 0; k < ch; k++) g.add(part(GEO.cyl, MAT.dark, .22, .9 + b.lvl * .08, .22, .45 - k * .45, .15, -.45)); if (b.lvl >= 5) g.add(part(GEO.box, MAT.wall, .7, .5, .6, .75, .15, .5));
-  } else if (b.type === 'port') {
-    const w = b.water >= 0 ? wpos(b.water, TMP2) : null; if (w) g.rotation.y = -Math.atan2(w.z - g.position.z, w.x - g.position.x);
-    g.add(part(GEO.box, MAT.pad, 1.6, .3, 1.6, 0, -.15, 0)); g.add(part(GEO.box, MAT.wood, 2.4, .12, .34, 1.4, -.05, -.4)); g.add(part(GEO.box, MAT.wood, 2.0, .12, .34, 1.2, -.05, .45));
-    g.add(part(GEO.box, MAT.wall, .8, .5, .7, -.3, .15, .2)); g.add(part(GEO.box, nm, .86, .1, .76, -.3, .65, .2));
-    g.add(part(GEO.box, MAT.gold, .1, 1.3 + b.lvl * .06, .1, .6, .15, -.1)); const arm = part(GEO.box, MAT.gold, 1.2, .08, .08, 1.1, 1.35 + b.lvl * .06, -.1); g.add(arm);
-    for (let k = 0; k < Math.min(4, 1 + (b.lvl / 3 | 0)); k++) g.add(part(GEO.box, k % 2 ? MAT.dark : nm, .4, .3, .3, -.7 + k * .35, .15, -.55));
-  } else {
-    g.add(part(GEO.hex, MAT.pad, 1.9, .3, 1.9, 0, -.15, 0)); g.add(part(GEO.hex, MAT.mil, 1.4, .16, 1.4, 0, .15, 0));
-    g.add(part(GEO.box, MAT.mil, .8, .45 + b.lvl * .04, .6, -.5, .31, .35)); g.add(part(GEO.cyl, MAT.metal, .05, 1.6, .05, .7, .31, .7)); g.add(part(GEO.box, nm, .5, .32, .03, .95, 1.6, .7));
-    if (b.tank) { g.add(part(GEO.box, MAT.mil, .55, .2, .35, .55, .31, -.35)); g.add(part(GEO.box, MAT.dark, .28, .14, .24, .5, .51, -.35)); g.add(part(GEO.box, MAT.dark, .4, .05, .05, .8, .56, -.35)); }
-    if (b.msl) { g.add(part(GEO.cyl, MAT.wall, .26, .9 + b.msl * .05, .26, -.55, .31, -.4)); const c = part(GEO.cone, new THREE.MeshStandardMaterial({ color: new THREE.Color(css(PAL.coral)) }), .26, .3, .26, -.55, 1.21 + b.msl * .05, -.4); g.add(c); }
-    if (b.amd) { g.add(part(GEO.cyl, MAT.dark, .12, .5, .12, .1, .31, -.65)); const d = part(GEO.dish, MAT.metal, .8, .5, .8, .1, .73, -.65); d.rotation.x = -.6; g.add(d); }
+    syncCity(b, false);
+    if (b.capital) { g.add(part(GEO.cyl, MAT.metal, .05, 1.7, .05, .0, .1, 0)); g.add(part(GEO.box, MAT.gold, .55, .34, .03, .28, 1.45, 0)); }
+    else g.add(part(GEO.cyl, MAT.metal, .04, 1.1, .04, 0, .1, 0)), g.add(part(GEO.box, nm, .4, .25, .03, .2, .92, 0));
+    g.scale.setScalar(1.2); mGroup.add(g); meshes.set(b.id, g); return;
   }
-  g.scale.setScalar(1.55); mGroup.add(g); meshes.set(b.id, g);
+  const rs = seedFrom(b.id * 7 + 3), rot = rs * 6.28;
+  if (b.type === 'fact') {
+    const halls = 1 + Math.floor(L / 3);
+    g.add(part(GEO.box, MAT.asph, 2.4 + halls * .5, .12, 2.2, .2, -.08, 0));
+    for (let k = 0; k < halls; k++) { const z = -.6 + k * .62, x = -.25; g.add(part(GEO.box, MAT.wall, 1.5, .5 + L * .03, .5, x, .04, z));
+      for (let r = 0; r < 4; r++) { const t = part(GEO.prism, k % 2 ? MAT.roofG : MAT.roof, .36, .2, .5, x - .55 + r * .37, .54 + L * .03, z); g.add(t); } }
+    const ch = 1 + Math.floor(L / 3); for (let k = 0; k < ch; k++) { g.add(part(GEO.cyl, MAT.brick, .18, 1 + L * .09, .18, .85, .04, -.6 + k * .4)); g.add(part(GEO.cyl, MAT.dark, .2, .06, .2, .85, 1.04 + L * .09, -.6 + k * .4)); }
+    for (let k = 0; k < Math.min(4, Math.floor(L / 2)); k++) g.add(part(GEO.cyl, MAT.metal, .34, .7, .34, 1.35, .04, -.7 + k * .45));
+    g.add(part(GEO.box, nm, .5, .06, .3, -.25, .58 + L * .03, .75));
+  } else if (b.type === 'port') {
+    const w = b.water >= 0 ? wpos(b.water, TMP2) : null; const ang = w ? -Math.atan2(w.z - g.position.z, w.x - g.position.x) : 0;
+    const piers = 1 + Math.floor(L / 3), cranes = 1 + Math.floor(L / 4);
+    const inner = new THREE.Group(); inner.rotation.y = ang; g.add(inner);
+    inner.add(part(GEO.box, MAT.asph, 1.8, .2, 2.2, -.3, -.12, 0)); inner.add(part(GEO.box, MAT.wall, .7, .45, .6, -.7, .08, -.6)); inner.add(part(GEO.box, nm, .74, .06, .64, -.7, .53, -.6));
+    for (let p = 0; p < piers; p++) { const z = -.8 + p * (1.6 / Math.max(1, piers - 1 || 1)); inner.add(part(GEO.box, MAT.conc, 2.4 + L * .08, .12, .26, 1.3, -.06, piers === 1 ? 0 : z)); }
+    for (let c = 0; c < cranes; c++) { const z = -.5 + c * .5, x = .6 + (c % 2) * .6; inner.add(part(GEO.box, MAT.gold, .07, 1.2 + L * .05, .07, x, .06, z)); inner.add(part(GEO.box, MAT.gold, .07, 1.2 + L * .05, .07, x + .3, .06, z)); inner.add(part(GEO.box, MAT.gold, 1.2, .07, .07, x + .35, 1.24 + L * .05, z)); }
+    const CC = [MAT.cont1, MAT.cont2, MAT.cont3, nm]; for (let r = 0; r < Math.min(10, 2 + L); r++) { const x = -.9 + (r % 5) * .28, z = .35 + Math.floor(r / 5) * .3; for (let h = 0; h < 1 + (r * 7 % 3); h++) inner.add(part(GEO.box, CC[(r + h) % 4], .24, .13, .12, x, .08 + h * .13, z)); }
+  } else {
+    const R = 1 + L * .07; g.add(part(GEO.hex, MAT.mil2, 2.1 * R, .14, 2.1 * R, 0, -.1, 0));
+    // perimeter fence
+    { const ring = new THREE.Mesh(GEO.ring, MAT.dark); ring.scale.set(1.95 * R, 1, 1.95 * R); ring.position.y = .05; g.add(ring); }
+    const hang = 1 + Math.floor(L / 3); for (let k = 0; k < hang; k++) { const hm = new THREE.Mesh(GEO.hangar, MAT.mil); hm.scale.set(.75, .45, .45); hm.position.set(-.9 + k * .62, .04, -.75); hm.castShadow = hm.receiveShadow = true; g.add(hm); }
+    for (let k = 0; k < Math.min(6, 1 + Math.floor(L / 2)); k++) g.add(part(GEO.box, MAT.wall, .5, .22, .2, -.9 + (k % 3) * .58, .04, .1 + Math.floor(k / 3) * .3));
+    g.add(part(GEO.cyl, MAT.conc, .55, .03, .55, .9, .04, .55)); g.add(part(GEO.box, MAT.gold, .3, .031, .05, .9, .05, .55));
+    g.add(part(GEO.cyl, MAT.metal, .04, 1.5 + L * .06, .04, 1.1, .04, -.5)); g.add(part(GEO.box, nm, .45, .28, .03, 1.33, 1.3 + L * .06, -.5));
+    for (let k = 0; k < Math.min(4, b.tank); k++) { const t = new THREE.Mesh(GEO.tank, MAT.tankM); t.scale.setScalar(.42); t.position.set(.15 + k * .3, .04, .85); t.rotation.y = -1.57; t.castShadow = true; g.add(t); }
+    if (b.msl) for (let k = 0; k < Math.min(3, 1 + Math.floor(b.msl / 3)); k++) { g.add(part(GEO.cyl, MAT.conc, .3, .12, .3, .45 + k * .36, .04, -.15)); g.add(part(GEO.cyl, MAT.wall, .12, .55 + b.msl * .04, .12, .45 + k * .36, .16, -.15)); g.add(part(GEO.cone, MAT.coralM, .12, .2, .12, .45 + k * .36, .71 + b.msl * .04, -.15)); }
+    if (b.amd) { g.add(part(GEO.box, MAT.mil, .5, .18, .32, 1.05, .04, .05)); for (let k = 0; k < 2; k++) { const tb = part(GEO.box, MAT.dark, .14, .14, .5, .95 + k * .2, .3, .05); tb.rotation.x = -.6; g.add(tb); } const d = part(GEO.dish, MAT.metal, .5 + b.amd * .03, .3, .5 + b.amd * .03, .6, .7, .55); d.rotation.x = -.7; g.add(part(GEO.cyl, MAT.dark, .06, .66, .06, .6, .04, .55)); g.add(d); }
+  }
+  g.rotation.y = b.type === 'base' ? rot : b.type === 'fact' ? rot : 0; g.scale.setScalar(.82 * (1 + (L - 1) * .065)); mGroup.add(g); meshes.set(b.id, g);
 }
+// ---------------- detailed tank (merged, vertex-coloured, used everywhere) ----------------
+function makeTankGeo() {
+  const P = [], SAND = [.80, .77, .66], SAND2 = [.70, .67, .57], DARK = [.2, .21, .22], MET = [.42, .43, .42];
+  const add = (geo, col, tx_ = 0, ty_ = 0, tz = 0, rx = 0, ry = 0, rz = 0) => { geo = geo.index ? geo.toNonIndexed() : geo; geo.deleteAttribute('uv'); if (rx) geo.rotateX(rx); if (ry) geo.rotateY(ry); if (rz) geo.rotateZ(rz); geo.translate(tx_, ty_, tz); const n = geo.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set(col, i * 3); geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); P.push(geo); };
+  const ext = (pts, depth, bevel = .015) => { const sh = new THREE.Shape(); pts.forEach((p, i) => i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1])); sh.closePath(); const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1 }); g.translate(0, 0, -depth / 2); return g; };
+  // tracks + wheels
+  for (const z of [-.37, .37]) { add(new THREE.BoxGeometry(1.62, .16, .17), DARK, 0, .09, z); for (let k = 0; k < 6; k++) add(new THREE.CylinderGeometry(.085, .085, .19, 14), MET, -.6 + k * .24, .1, z, Math.PI / 2); add(new THREE.CylinderGeometry(.07, .07, .2, 12), DARK, .78, .13, z, Math.PI / 2); add(new THREE.CylinderGeometry(.07, .07, .2, 12), DARK, -.78, .13, z, Math.PI / 2); }
+  // hull (side profile with sloped glacis)
+  add(ext([[-.8, .16], [.62, .16], [.84, .26], [.66, .38], [-.8, .38]], .66), SAND, 0, 0, 0);
+  // side skirts with panel lines
+  for (const z of [-.43, .43]) { add(new THREE.BoxGeometry(1.42, .15, .035), SAND2, -.04, .27, z); for (let k = 0; k < 6; k++) add(new THREE.BoxGeometry(.012, .15, .04), DARK.map(v => v * 1.6), -.66 + k * .24, .27, z); }
+  // engine deck + exhausts
+  add(new THREE.BoxGeometry(.5, .05, .6), SAND2, -.52, .405, 0); for (let k = 0; k < 4; k++) add(new THREE.BoxGeometry(.4, .012, .02), DARK, -.52, .432, -.21 + k * .14);
+  // turret (angular, top view polygon extruded vertically)
+  const tur = ext([[-.38, -.27], [.18, -.28], [.36, -.12], [.36, .12], [.18, .28], [-.38, .27], [-.48, .16], [-.48, -.16]], .2, .02); tur.rotateX(-Math.PI / 2); add(tur, SAND, -.05, .5, 0);
+  add(new THREE.BoxGeometry(.3, .16, .5), SAND2, -.5, .52, 0); // bustle
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) { add(new THREE.BoxGeometry(.08, .07, .09), SAND2, .29 + r * .04, .53 + r * .07, -.2 + c * .1 - .0); add(new THREE.BoxGeometry(.08, .07, .09), SAND2, .29 + r * .04, .53 + r * .07, .2 - c * .1); }
+  add(new THREE.BoxGeometry(.16, .14, .2), SAND2, .4, .58, 0); // mantlet
+  add(new THREE.CylinderGeometry(.03, .036, 1.25, 12), SAND, 1.05, .6, 0, 0, 0, Math.PI / 2); // barrel
+  add(new THREE.CylinderGeometry(.05, .05, .14, 12), SAND2, .95, .6, 0, 0, 0, Math.PI / 2); // fume extractor
+  add(new THREE.CylinderGeometry(.045, .04, .08, 12), DARK, 1.68, .6, 0, 0, 0, Math.PI / 2); // muzzle
+  add(new THREE.CylinderGeometry(.075, .085, .08, 14), SAND2, -.12, .74, .12); add(new THREE.CylinderGeometry(.06, .06, .03, 14), DARK, -.12, .79, .12); // cupola
+  add(new THREE.CylinderGeometry(.012, .012, .3, 6), DARK, .05, .8, .12, 0, 0, Math.PI / 2); // MG
+  add(new THREE.BoxGeometry(.12, .08, .1), SAND2, .08, .74, -.14); // sight
+  for (const z of [-.24, .24]) for (let k = 0; k < 3; k++) add(new THREE.CylinderGeometry(.018, .018, .08, 6), DARK, .18 - k * .05, .66, z, Math.PI / 2.6 * Math.sign(z));
+  add(new THREE.CylinderGeometry(.006, .006, .55, 4), DARK, -.5, .87, -.2); add(new THREE.CylinderGeometry(.006, .006, .45, 4), DARK, -.5, .82, .2);
+  const g = mergeGeometries(P); g.computeVertexNormals(); return g;
+}
+// ---------------- cities: instanced street-grid blocks that grow outward ----------------
+const CITY = { MAX: 36000, bm: null, lm: null, free: [], next: 0, anim: [], dB: [1e9, -1], dL: [1e9, -1] };
+function initCity() {
+  const bg = new THREE.BoxGeometry(1, 1, 1); bg.translate(0, .5, 0); const lg = new THREE.BoxGeometry(1, 1, 1); lg.translate(0, .5, 0);
+  const bmat = new THREE.MeshStandardMaterial({ roughness: .62, metalness: .05 });
+  bmat.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;').replace('#include <begin_vertex>', `#include <begin_vertex>
+vec4 wq = vec4(transformed, 1.);
+#ifdef USE_INSTANCING
+wq = instanceMatrix * wq;
+#endif
+vWP = (modelMatrix * wq).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;').replace('#include <color_fragment>', `#include <color_fragment>
+float side = 1. - step(.5, abs(vWN.y));
+float hz = abs(vWN.x) > abs(vWN.z) ? vWP.z : vWP.x;
+float wx = step(.42, fract(hz * 13.)), wy = step(.38, fract(vWP.y * 16.));
+float win = wx * wy * side;
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.30,.40,.48), win * .62);
+diffuseColor.rgb *= mix(1., .9, step(.5, abs(vWN.y)));
+diffuseColor.rgb *= .82 + .18 * smoothstep(0., .6, fract(vWP.y * 1.) );`);
+  };
+  CITY.bm = new THREE.InstancedMesh(bg, bmat, CITY.MAX); CITY.lm = new THREE.InstancedMesh(lg, new THREE.MeshStandardMaterial({ roughness: .95 }), CITY.MAX);
+  for (const m of [CITY.bm, CITY.lm]) { m.count = 0; m.castShadow = m === CITY.bm; m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CITY.MAX * 3), 3); scene.add(m); }
+}
+function cityAlloc() { if (CITY.free.length) return CITY.free.pop(); if (CITY.next >= CITY.MAX) return -1; const i = CITY.next++; CITY.bm.count = CITY.lm.count = CITY.next; return i; }
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+function cityMark(i) { CITY.dB[0] = Math.min(CITY.dB[0], i); CITY.dB[1] = Math.max(CITY.dB[1], i); }
+function cityFree(e) { if (e.i >= 0) { CITY.bm.setMatrixAt(e.i, ZERO); CITY.lm.setMatrixAt(e.i, ZERO); cityMark(e.i); CITY.free.push(e.i); e.i = -1; } }
+function clearCity(b) { if (!b.cityB) return; for (const e of b.cityB) cityFree(e); b.cityB.length = 0; CITY.anim = CITY.anim.filter(a => !a.dead); }
+const H32 = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be59b, 0xc2b2ae35); h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2f); return ((h ^ h >>> 15) >>> 0) / 4294967296; };
+function cityLots(b) {
+  if (b.lots) return b.lots; const cx = tx(b.tile) + .5, cy = ty(b.tile) + .5, g = .3, st = .11, L = [];
+  for (let j = -15; j <= 15; j++) for (let i = -15; i <= 15; i++) {
+    const x = cx + i * g + Math.floor(i / 3) * st, y = cy + j * g + Math.floor(j / 3) * st; const X = Math.floor(x), Y = Math.floor(y); if (X < 0 || Y < 0 || X >= W || Y >= H || owner[Y * W + X] === -2) continue;
+    const d = Math.hypot(x - cx, y - cy); L.push({ x, y, d: d + (H32(b.id * 31 + i, j) - .5) * .9, k: L.length, hs: H32(i * 17 + b.id, j * 13) });
+  }
+  L.sort((a, c) => a.d - c.d); b.lots = L.slice(0, 420); return b.lots;
+}
+const cityTarget = b => clamp(Math.round(12 + b.pop / 68), 12, Math.min(420, Math.max(12, ((nat[b.owner] && nat[b.owner].tiles) || 50) * 5)));
+function cityHeight(b, lot, n) { const down = Math.exp(-lot.d / (1.1 + b.lvl * .16)); let h = .09 + lot.hs * .2 + down * b.lvl * .11 * (.45 + H32(lot.k, 7)); if (b.lvl >= 4 && down > .55 && H32(lot.k, 3) < .4) h *= 1.9; return h; }
+function lotIsPark(b, lot, k) { return k > 8 && H32(lot.k, 11) < .07; }
+function syncCity(b, animate) {
+  if (!CITY.bm || !vG || b.type !== 'city') return; const lots = cityLots(b), target = Math.min(cityTarget(b), lots.length);
+  const near = animate && camera.position.distanceTo(wpos(b.tile, TMP2)) < 180;
+  while (b.cityB.length > target) cityFree(b.cityB.pop());
+  for (let k = 0; k < b.cityB.length; k++) { const e = b.cityB[k]; const nh = e.park ? .05 : cityHeight(b, lots[k], k); if (Math.abs(nh - e.h1) > .01) { e.h0 = e.cur; e.h1 = nh; e.t = 0; if (!near) { e.cur = nh; setCityM(e); } else if (!e.an) { e.an = true; CITY.anim.push(e); } } }
+  while (b.cityB.length < target) {
+    const k = b.cityB.length, lot = lots[k], i = cityAlloc(); if (i < 0) break; const park = lotIsPark(b, lot, k);
+    const e = { i, lot, park, h0: 0, h1: park ? .05 : cityHeight(b, lot, k), cur: 0, t: 0, an: false, gy: Math.max(0, hAtF(lot.x, lot.y)) + .03, fw: .3 * (.6 + H32(lot.k, 5) * .28), fd: .3 * (.6 + H32(lot.k, 9) * .28) };
+    const glass = !park && e.h1 > .55 && H32(lot.k, 2) < .55, shade = .86 + H32(lot.k, 4) * .12;
+    TMPC.setRGB(park ? .36 : glass ? .62 : shade, park ? .55 : glass ? .74 : shade, park ? .32 : glass ? .8 : shade * .96); CITY.bm.setColorAt(i, TMPC);
+    TMPC.setRGB(park ? .38 : .38, park ? .55 : .4, park ? .3 : .43); CITY.lm.setColorAt(i, TMPC);
+    TMPM.compose(TMP.set(lot.x - W / 2, e.gy - .02, lot.y - H / 2), TMPQ.identity(), TMPS.set(.42, .05, .42)); CITY.lm.setMatrixAt(i, TMPM);
+    if (near) { e.cur = 0; e.an = true; CITY.anim.push(e); } else e.cur = e.h1; setCityM(e); b.cityB.push(e);
+  }
+  CITY.bm.instanceColor.needsUpdate = true; CITY.lm.instanceColor.needsUpdate = true;
+}
+function setCityM(e) { const h = Math.max(.001, e.cur); if (e.park) { TMPM.compose(TMP.set(e.lot.x - W / 2, e.gy, e.lot.y - H / 2), TMPQ.identity(), TMPS.set(e.fw * .5, h * 2.4, e.fd * .5)); } else TMPM.compose(TMP.set(e.lot.x - W / 2, e.gy, e.lot.y - H / 2), TMPQ.identity(), TMPS.set(e.fw, h, e.fd)); CITY.bm.setMatrixAt(e.i, TMPM); cityMark(e.i); }
+function updateCity(dt) {
+  if (!CITY.bm) return; if (CITY.anim.length) { const keep = []; for (const e of CITY.anim) { if (e.i < 0) continue; e.t += dt; const k = Math.min(1, e.t / .9), ez = 1 - Math.pow(1 - k, 3); e.cur = e.h0 + (e.h1 - e.h0) * ez; setCityM(e); if (k < 1) keep.push(e); else e.an = false; } CITY.anim = keep; }
+  if (CITY.dB[1] >= 0) { for (const m of [CITY.bm, CITY.lm]) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(CITY.dB[0] * 16, (CITY.dB[1] - CITY.dB[0] + 1) * 16); m.instanceMatrix.needsUpdate = true; } CITY.dB = [1e9, -1]; }
+}
+function resetCity() { if (!CITY.bm) return; CITY.free = []; CITY.next = 0; CITY.anim = []; CITY.bm.count = CITY.lm.count = 0; CITY.dB = [1e9, -1]; }
 function removeMesh(b) { const m = meshes.get(b.id); if (m) { mGroup.remove(m); meshes.delete(b.id); } }
 // ----- ships -----
 const shipMeshes = new Map();
@@ -707,23 +820,23 @@ const UNITS = { MAXS: 900, MAXT: 160, sol: null, tank: null, tur: null, s: [], k
 let unitT = 0, boomT = 0;
 function updateUnits(dt, camDist) {
   const show = camDist < 140 && state === 'play';
-  if (!show) { UNITS.sol.count = UNITS.tank.count = UNITS.tur.count = 0; return; }
+  if (!show) { UNITS.sol.count = UNITS.tank.count = 0; return; }
   unitT -= dt;
   if (unitT <= 0) { unitT = .35; const S = [], T = [];
-    for (const x of atk) { if (x.dead || !x.fr.length) continue; const A = nat[x.a]; const tank = AG[x.a] && AG[x.a].tank > 0; const n = Math.min(x.fr.length, Math.ceil(x.b / 15) + 4);
-      for (let k = 0; k < n; k++) { const i = x.fr[(k * 7919) % x.fr.length]; const X = tx(i) + .5, Y = ty(i) + .5; wpos(i, TMP); if (Math.abs(TMP.x - controls.target.x) > camDist * 1.4 || Math.abs(TMP.z - controls.target.z) > camDist * 1.4) continue;
+    for (const x of atk) { if (x.dead || !x.fr.length) continue; const A = nat[x.a]; const tank = AG[x.a] && AG[x.a].tank > 0; const n = Math.min(x.fr.length * 2, Math.ceil(x.b / 10) + 6);
+      for (let k = 0; k < n; k++) { const i = x.fr[(k * 7919) % x.fr.length]; const jit = k >= x.fr.length ? .45 : 0; const X = tx(i) + .5, Y = ty(i) + .5; wpos(i, TMP); if (Math.abs(TMP.x - controls.target.x) > camDist * 1.4 || Math.abs(TMP.z - controls.target.z) > camDist * 1.4) continue;
         let bx = 0, by = 0; for (const [dx, dy] of NB8) { const j = (Y - .5 + dy) * W + (X - .5 + dx); if (j >= 0 && j < N && owner[j] === x.a) { bx += dx; by += dy; } } const L = Math.hypot(bx, by) || 1;
-        const o = { x: X + bx / L * .6, y: Y + by / L * .6, dir: Math.atan2(-by, -bx), col: A.col, me: A.me };
+        const o = { x: X + bx / L * (.6 + jit), y: Y + by / L * (.6 + jit), dir: Math.atan2(-by, -bx), col: A.col, me: A.me };
         if (tank && k % 5 === 0) T.push(o); else S.push(o); } }
     UNITS.target = { S: S.slice(0, UNITS.MAXS), T: T.slice(0, UNITS.MAXT) };
     for (let k = 0; k < UNITS.target.S.length && k < 12; k++) if (rnd() < .4) { const o = UNITS.target.S[(rnd() * UNITS.target.S.length) | 0]; fxBoom(o.x + Math.cos(o.dir) * 1.2, o.y + Math.sin(o.dir) * 1.2, hAtF(o.x, o.y), .8 + rnd()); }
   }
   const tg = UNITS.target; if (!tg) return;
   const place = (mesh, list, arr, tur) => { let n = 0; for (let k = 0; k < list.length; k++) { const o = list[k]; let c = arr[k]; if (!c) c = arr[k] = { x: o.x, y: o.y, r: o.dir }; c.x += (o.x - c.x) * Math.min(1, dt * 3); c.y += (o.y - c.y) * Math.min(1, dt * 3); c.r = o.dir;
-      const jx = Math.sin(k * 12.9) * .35, jy = Math.cos(k * 7.3) * .35, h = Math.max(0, hAtF(c.x + jx, c.y + jy)); TMP.set(c.x + jx - W / 2, h, c.y + jy - H / 2); TMPQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, -c.r); TMPS.setScalar(tur ? 1.15 : 1.75);
-      TMPM.compose(TMP, TMPQ, TMPS); mesh.setMatrixAt(n, TMPM); if (tur) tur.setMatrixAt(n, TMPM); if (mesh.instanceColor) { TMPC.setRGB(o.col[0] / 255, o.col[1] / 255, o.col[2] / 255, THREE.SRGBColorSpace); if (!o.me) TMPC.multiplyScalar(.8); mesh.setColorAt(n, TMPC); } n++; }
-    mesh.count = n; if (tur) { tur.count = n; tur.instanceMatrix.needsUpdate = true; } mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; };
-  place(UNITS.sol, tg.S, UNITS.s); place(UNITS.tank, tg.T, UNITS.k, UNITS.tur);
+      const jx = Math.sin(k * 12.9) * .35, jy = Math.cos(k * 7.3) * .35, h = Math.max(0, hAtF(c.x + jx, c.y + jy)); TMP.set(c.x + jx - W / 2, h, c.y + jy - H / 2); TMPQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, -c.r); TMPS.setScalar(tur ? .55 : .8);
+      TMPM.compose(TMP, TMPQ, TMPS); mesh.setMatrixAt(n, TMPM);  if (mesh.instanceColor) { TMPC.setRGB(o.col[0] / 255, o.col[1] / 255, o.col[2] / 255, THREE.SRGBColorSpace); if (tur) TMPC.lerp(TMPW, o.me ? .45 : .62); else if (!o.me) TMPC.multiplyScalar(.8); mesh.setColorAt(n, TMPC); } n++; }
+    mesh.count = n; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; };
+  place(UNITS.sol, tg.S, UNITS.s); place(UNITS.tank, tg.T, UNITS.k, true);
   boomT -= dt; if (boomT <= 0 && frontEv.length) { boomT = .12; for (let k = 0; k < 2; k++) { const i = frontEv[frontEv.length - 1 - ((rnd() * Math.min(400, frontEv.length)) | 0)]; if (heatData[pix(i)] < 40) continue; wpos(i, TMP); if (Math.abs(TMP.x - controls.target.x) > camDist || Math.abs(TMP.z - controls.target.z) > camDist) continue; fxBoom(tx(i) + .5, ty(i) + .5, TMP.y, 1 + rnd() * 1.6); } }
 }
 // ray → tile
@@ -766,7 +879,7 @@ function updateLabels() {
   const seen = new Set();
   for (const b of bld) { if (b.dead) continue; seen.add(b.id); let el = bdgEls.get(b.id);
     if (!showB || state !== 'play') { if (el) el.style.display = 'none'; continue; }
-    wpos(b.tile, TMP); TMP.y += b.type === 'city' ? 2.4 + b.lvl * .55 : 3.4; const p = project(TMP); if (!p.vis) { if (el) el.style.display = 'none'; continue; }
+    wpos(b.tile, TMP); TMP.y += b.type === 'city' ? 1.6 + b.lvl * .3 : 2.4; const p = project(TMP); if (!p.vis) { if (el) el.style.display = 'none'; continue; }
     if (!el) { el = document.createElement('div'); el.className = 'bdg'; ov.appendChild(el); bdgEls.set(b.id, el); }
     const ic = { city: b.capital ? '★' : '◆', fact: '⚙', port: '⚓', base: '⛨' }[b.type]; const t = `${ic} ${b.lvl}${b.type === 'base' && (b.tank || b.msl || b.amd) ? ` · ${b.tank ? 'T' + b.tank : ''}${b.msl ? ' M' + b.msl : ''}${b.amd ? ' A' + b.amd : ''}` : ''}`;
     if (el._t !== t) { el.textContent = t; el._t = t; el.style.color = b.owner === me ? 'var(--gold)' : 'var(--ivory)'; el.style.borderColor = css(nat[b.owner].col); }
@@ -829,7 +942,8 @@ const ICO = { tank: '<svg viewBox="0 0 24 24" fill="none" stroke="#E9C46A" strok
 function showB(b) {
   if (b.dead) return closeSide(); sel = { b }; const n = nat[me], mine = b.owner === me, O = nat[b.owner]; let h = '';
   const ttl = { city: b.capital ? 'Capital city' : 'City', fact: 'Factory', port: 'Port', base: 'Military base' }[b.type];
-  h += `<div class="sec"><div class="kv">Owner <b style="color:${css(O.col)}">${esc(O.name)}</b></div><div class="kv">Level <b>${b.lvl} / 10</b></div>${lvBar(b.lvl)}</div>`;
+  h += `<div class="sec"><div class="kv">Owner <b style="color:${css(O.col)}">${esc(O.name)}</b></div><div class="kv">Level <b>${b.lvl} / 10</b></div>${lvBar(b.lvl)}<div class="kv">Structure <b>${fmt(b.hp)} / ${fmt(maxHP(b))}</b></div><div class="prog"><i style="width:${b.hp / maxHP(b) * 100}%;${b.hp < maxHP(b) * .5 ? 'background:var(--coral)' : ''}"></i></div>${b.type === 'city' ? `<div class="kv">Buildings <b>${b.cityB.length}</b></div>` : ''}</div>`;
+  if (mine && b.hp < maxHP(b) * .98) h += actB('Repair structure', money(Math.round((maxHP(b) - b.hp) * .6)), 'fix:' + b.id, '', n.money < Math.round((maxHP(b) - b.hp) * .6));
   if (b.type === 'city') {
     const nx = POP_T[b.lvl] ?? POP_CAP, pv = POP_T[b.lvl - 1], pr = b.lvl >= 10 ? 100 : (b.pop - pv) / (nx - pv) * 100;
     h += `<div class="sec"><h4 class="cd">Population</h4><div class="kv">Residents <b>${fmt(b.pop)}</b></div><div class="kv">Growth <b>+${cityGrow(b).toFixed(1)}/s</b></div><div class="prog"><i style="width:${clamp(pr, 0, 100)}%"></i></div><div class="kv" style="font-size:12.5px">${b.lvl >= 10 ? 'Max level reached' : `Next level at ${fmt(nx)} residents`}</div></div><div class="sec"><h4 class="cd">Output</h4><div class="kv">Troops <b>+${cityTroop(b.lvl).toFixed(1)}/s</b></div><div class="kv">Army limit <b>+${fmt(250 * b.lvl)}</b></div><div class="kv">Taxes <b>+$${(.25 * b.lvl).toFixed(2)}/s</b></div></div>`;
@@ -879,7 +993,7 @@ function showNation(t) {
     h += hasTie(me, t, 2) ? actB('Cancel trade deal', null, 'cut:2:' + t) : actB('Propose trade deal', 'free', 'prop:trade:' + t, 'g', !hasTie(me, t, 1), '+15% factory and port income each');
     h += hasLink(me, t) ? actB('Cut rail link', null, 'unlink:' + t) : actB('Propose rail & road link', 'free', 'prop:link:' + t, 'g', !hasTie(me, t, 2), 'Connect your networks: +$1/s each, faster relations');
     h += hasTie(me, t, 4) ? actB('Cancel military pact', null, 'cut:4:' + t) : actB('Propose military pact', money(120), 'prop:mil:' + t, 'g', !hasTie(me, t, 1) || n.money < 120, 'No attacks between you; they help when you are attacked');
-    const mA = allyOf(me); h += sameAlly(me, t) ? '' : actB(mA ? `Invite to ${esc(mA.name)}` : 'Form alliance', null, 'prop:ally:' + t, 'g', !hasTie(me, t, 4) || (mA && mA.members.length >= 5), 'Needs a military pact · max 5 members');
+    const mA = allyOf(me); h += sameAlly(me, t) ? '' : actB(mA ? `Invite to ${esc(mA.name)}` : 'Form alliance', null, 'prop:ally:' + t, 'g', !hasTie(me, t, 4) || (mA && mA.members.length >= AMX()), `Needs a military pact · max ${AMX()} members`);
     h += actB('Send aid', money(200), 'gift:' + t, '', n.money < 200, 'Relations +15') + '</div><div class="sec"><h4 class="cd">War</h4>';
     if (sameAlly(me, t)) h += '<div class="kv">You are allies — leave the alliance to attack.</div>'; else if (hasTie(me, t, 4)) h += '<div class="kv">Military pact — cancel it to attack.</div>';
     else { h += actB(atWar(me, t) ? `Attack by land (${pct}%)` : `Declare war & attack (${pct}%)`, fmt(n.troops * pct / 100), 'atk:' + t, 'r', time < cease || !border, !border ? 'No shared land border — use Invade by sea' : time < cease ? 'Ceasefire' : 'Breaks all ties'); if (countB(me, 'port')) h += actB(`Invade by sea (${pct}%)`, fmt(n.troops * pct / 100), 'invN:' + t, 'r', time < cease, 'Lands on their nearest coast'); }
@@ -896,10 +1010,10 @@ function showDip() {
 }
 function showAlly() {
   const A = allyOf(me); let h = '';
-  if (A) { h += `<div class="sec"><h4 class="cd">${esc(A.name)} · ${A.members.length}/5</h4>` + A.members.map(m => `<div class="nat" data-a="nat:${m}"><i style="background:${css(nat[m].col)}"></i><div class="nm"><b>${esc(nat[m].name)}${m === me ? ' (you)' : ''}</b><small>${fmt(nat[m].troops)} troops · ${(nat[m].tiles / landTotal * 100).toFixed(1)}%</small></div></div>`).join('') + '</div>';
-    h += `<div class="kv">Alliance territory <b>${(A.members.reduce((q, m) => q + nat[m].tiles, 0) / landTotal * 100).toFixed(1)}%</b></div><div class="sec" style="margin-top:12px"><h4 class="cd">Invite (needs military pact)</h4>` + (nat.filter(x => x.alive && !x.me && !A.members.includes(x.id) && hasTie(me, x.id, 4)).map(x => actB('Invite ' + esc(x.name), null, 'prop:ally:' + x.id, 'g', A.members.length >= 5)).join('') || '<div class="kv">Sign military pacts in Diplomacy first.</div>') + '</div>' + actB('Leave alliance', null, 'leave', 'r'); }
-  else h += `<div class="sec"><p style="color:var(--mu);font-size:14px;line-height:1.5">Alliances hold up to <b style="color:var(--ivory)">5 members</b>. Members never attack each other, share anti-missile cover and join wars when a member is attacked.</p></div><div class="sec"><h4 class="cd">Create an alliance</h4><input class="inp" id="alN" maxlength="22" placeholder="Alliance name"><div style="height:6px"></div>` + (nat.filter(x => x.alive && !x.me && hasTie(me, x.id, 4) && !allyOf(x.id)).map(x => actB('Found with ' + esc(x.name), null, 'found:' + x.id, 'g')).join('') || '<div class="kv">You need a military pact with a nation outside any alliance.</div>') + '</div>';
-  const others = alliances.filter(x => x !== A); if (others.length) h += '<div class="sec"><h4 class="cd">Other alliances</h4>' + others.map(x => `<div style="margin-bottom:8px"><b>${esc(x.name)}</b> <span class="tag al">${x.members.length}/5</span><div>${x.members.map(m => `<span class="tag" style="border-left:3px solid ${css(nat[m].col)}">${esc(nat[m].name)}</span>`).join('')}</div>${!A && x.members.length < 5 ? actB('Request to join', null, 'join:' + alliances.indexOf(x), 'g') : ''}</div>`).join('') + '</div>';
+  if (A) { h += `<div class="sec"><h4 class="cd">${esc(A.name)} · ${A.members.length}/${AMX()}</h4>` + A.members.map(m => `<div class="nat" data-a="nat:${m}"><i style="background:${css(nat[m].col)}"></i><div class="nm"><b>${esc(nat[m].name)}${m === me ? ' (you)' : ''}</b><small>${fmt(nat[m].troops)} troops · ${(nat[m].tiles / landTotal * 100).toFixed(1)}%</small></div></div>`).join('') + '</div>';
+    h += `<div class="kv">Alliance territory <b>${(A.members.reduce((q, m) => q + nat[m].tiles, 0) / landTotal * 100).toFixed(1)}%</b></div><div class="sec" style="margin-top:12px"><h4 class="cd">Invite (needs military pact)</h4>` + (nat.filter(x => x.alive && !x.me && !A.members.includes(x.id) && hasTie(me, x.id, 4)).map(x => actB('Invite ' + esc(x.name), null, 'prop:ally:' + x.id, 'g', A.members.length >= AMX())).join('') || '<div class="kv">Sign military pacts in Diplomacy first.</div>') + '</div>' + actB('Leave alliance', null, 'leave', 'r'); }
+  else h += `<div class="sec"><p style="color:var(--mu);font-size:14px;line-height:1.5">Alliances hold up to <b style="color:var(--ivory)">${AMX()} members</b>. Members never attack each other, share anti-missile cover and join wars when a member is attacked.</p></div><div class="sec"><h4 class="cd">Create an alliance</h4><input class="inp" id="alN" maxlength="22" placeholder="Alliance name"><div style="height:6px"></div>` + (nat.filter(x => x.alive && !x.me && hasTie(me, x.id, 4) && !allyOf(x.id)).map(x => actB('Found with ' + esc(x.name), null, 'found:' + x.id, 'g')).join('') || '<div class="kv">You need a military pact with a nation outside any alliance.</div>') + '</div>';
+  const others = alliances.filter(x => x !== A); if (others.length) h += '<div class="sec"><h4 class="cd">Other alliances</h4>' + others.map(x => `<div style="margin-bottom:8px"><b>${esc(x.name)}</b> <span class="tag al">${x.members.length}/${AMX()}</span><div>${x.members.map(m => `<span class="tag" style="border-left:3px solid ${css(nat[m].col)}">${esc(nat[m].name)}</span>`).join('')}</div>${!A && x.members.length < AMX() ? actB('Request to join', null, 'join:' + alliances.indexOf(x), 'g') : ''}</div>`).join('') + '</div>';
   openSide('Alliance', h, { k: 'ally' });
 }
 function showRank() { const list = nat.filter(x => x.alive).sort((a, b) => b.tiles - a.tiles), mi = list.indexOf(nat[me]); const show = list.slice(0, 25); if (mi >= 25) show.push(nat[me]);
@@ -909,10 +1023,11 @@ $('#sb').addEventListener('click', e => { const el = e.target.closest('[data-a]'
 function doAct(a) {
   const [k, x, y] = a.split(':'), n = nat[me];
   if (k === 'nat') { const T = nat[+x]; if (T && T.labelT >= 0) { wpos(T.labelT, TMP); flyTo(TMP.x, TMP.z); } return showNation(+x); }
-  if (k === 'house') { const b = bld[+x], c = COST.house(b); if (n.money < c) return; n.money -= c; const nx = POP_T[b.lvl] ?? POP_CAP; b.pop += (nx - POP_T[b.lvl - 1]) * .2; const l = b.lvl; b.lvl = cityLvl(b.pop); if (l !== b.lvl) { makeMesh(b); netDirty = true; } }
-  if (k === 'fup') { const b = bld[+x], c = COST.factUp(b.lvl); if (n.money < c || b.lvl >= 10) return; n.money -= c; b.lvl++; makeMesh(b); netDirty = true; }
-  if (k === 'pup') { const b = bld[+x], c = COST.portUp(b.lvl); if (n.money < c || b.lvl >= 10) return; n.money -= c; b.lvl++; makeMesh(b); }
-  if (k === 'bup') { const b = bld[+x], c = COST.baseUp(b.lvl); if (n.money < c || b.lvl >= 10) return; n.money -= c; b.lvl++; recomputeProt(); makeMesh(b); }
+  if (k === 'house') { const b = bld[+x], c = COST.house(b); if (n.money < c) return; n.money -= c; const nx = POP_T[b.lvl] ?? POP_CAP; b.pop += (nx - POP_T[b.lvl - 1]) * .2; const l = b.lvl; b.lvl = cityLvl(b.pop); syncCity(b, true); if (l !== b.lvl) { makeMesh(b); netDirty = true; } }
+  if (k === 'fup') { const b = bld[+x], c = COST.factUp(b.lvl); if (n.money < c || b.lvl >= 10) return; n.money -= c; levelUp(b); makeMesh(b); netDirty = true; }
+  if (k === 'pup') { const b = bld[+x], c = COST.portUp(b.lvl); if (n.money < c || b.lvl >= 10) return; n.money -= c; levelUp(b); makeMesh(b); }
+  if (k === 'fix') { const b = bld[+x], c = Math.round((maxHP(b) - b.hp) * .6); if (n.money < c) return; n.money -= c; b.hp = maxHP(b); }
+  if (k === 'bup') { const b = bld[+x], c = COST.baseUp(b.lvl); if (n.money < c || b.lvl >= 10) return; n.money -= c; levelUp(b); recomputeProt(); makeMesh(b); }
   if (k === 'mod') { const b = bld[+y], c = COST[x](b[x]); if (n.money < c || b[x] >= b.lvl) return; n.money -= c; b[x]++; makeMesh(b); if (x === 'msl' && b[x] === 1) note('🚀', 'Missiles unlocked', 'Use the Missile tool to strike targets in range.', null, 5, 'good'); }
   if (k === 'ship') { const b = bld[+x], c = COST.ship(me); if (n.money < c || ships.filter(s => s.port === b && s.kind === 'war').length >= b.lvl) return; n.money -= c; const s = spawnShip(me, b, 'war'); note('⚓', 'Warship launched', 'Select it and click water to move.', null, 4, 'good'); return showShip(s); }
   if (k === 'sup') { const s = ships.find(q => q.id === +x); if (!s || s.lvl >= s.port.lvl || n.money < COST.shipUp(s.lvl)) return; n.money -= COST.shipUp(s.lvl); s.lvl++; s.hp = shipHP(s.lvl); makeShipMesh(s); }
@@ -930,7 +1045,7 @@ function doAct(a) {
   if (k === 'gift') { if (n.money < 200) return; n.money -= 200; nat[+x].money += 200; addRel(me, +x, 15); note('🎁', 'Aid delivered', `${nat[+x].name} appreciates it.`, null, 3, 'good'); }
   if (k === 'leave') { leaveAlliance(me); paintAllOwn(); note('⭐', 'You left the alliance', '', null, 3); }
   if (k === 'found') { const nm = ($('#alN') && $('#alN').value.trim()) || null; if (accepts(+x, me, 'ally')) { const A = newAlliance(me, +x, nm); paintAllOwn(); note('⭐', `${A.name} founded`, `With ${nat[+x].name}.`, null, 4, 'good'); } else note('✋', `${nat[+x].name} declined`, 'Relations must be above 40.', null, 4, 'bad'); }
-  if (k === 'join') { const A = alliances[+x]; if (!A) return; const avg = A.members.reduce((q, m) => q + R(me, m), 0) / A.members.length; if (A.members.length < 5 && avg > 35) { joinAlliance(me, A); paintAllOwn(); note('⭐', `Joined ${A.name}`, '', null, 4, 'good'); } else note('✋', 'Request refused', `Average relations with members must be above 35 (now ${avg | 0}).`, null, 4, 'bad'); }
+  if (k === 'join') { const A = alliances[+x]; if (!A) return; const avg = A.members.reduce((q, m) => q + R(me, m), 0) / A.members.length; if (A.members.length < AMX() && avg > 35) { joinAlliance(me, A); paintAllOwn(); note('⭐', `Joined ${A.name}`, '', null, 4, 'good'); } else note('✋', 'Request refused', `Average relations with members must be above 35 (now ${avg | 0}).`, null, 4, 'bad'); }
   refreshPanel();
 }
 function attackTarget(t) { const n = nat[me]; if (t >= 0 && time < cease) return note('🕊️', 'Ceasefire', `You can attack nations in ${Math.ceil(cease - time)}s. Build your economy first.`, null, 3); const amt = n.troops * pct / 100; if (amt < 1) return note('ℹ️', 'Not enough troops', '', null, 2); launch(me, t, amt); }
@@ -966,7 +1081,7 @@ function onHover(cx, cy) {
   const i = pickTile(cx, cy), tp = $('#tip'); if (i !== hoverTile) { hoverTile = i; if (mode) refreshOverlay(); }
   if (i < 0 || (state !== 'play' && state !== 'pick')) { tp.style.display = 'none'; return; } const o = owner[i]; if (o === -2) { tp.style.display = 'none'; return; }
   let h; if (o === -1) h = `<b>Unclaimed land</b><span>${terr[i] ? 'Mountains · costly' : 'Lowland'}</span>`;
-  else { const n = nat[o]; if (state === 'pick') { const st = n.tiles > 4000 ? '★☆☆☆☆' : n.tiles > 1500 ? '★★☆☆☆' : n.tiles > 600 ? '★★★☆☆' : n.tiles > 200 ? '★★★★☆' : '★★★★★'; h = `<b style="color:var(--gold)">${esc(n.name)}</b><span>Difficulty ${st}</span><span>${(n.tiles / landTotal * 100).toFixed(2)}% of the map · ${n.coast.length ? 'coastal' : 'landlocked'}</span>`; }
+  else { const n = nat[o]; if (state === 'pick') { const st = '★'.repeat(stars(n)) + '☆'.repeat(5 - stars(n)); h = `<b style="color:var(--gold)">${esc(n.name)}</b><span>Difficulty ${st}</span><span>${(n.tiles / landTotal * 100).toFixed(2)}% of the map · ${n.coast.length ? 'coastal' : 'landlocked'}</span>`; }
     else h = `<b style="color:${css(n.col)}">${esc(n.name)}${n.me ? ' (you)' : ''}</b><span>${fmt(n.troops)} troops${protOwner[i] === o && defMul[i] > 1 ? ' · base +' + Math.round((defMul[i] - 1) * 100) + '%' : ''}${!n.me && sameAlly(me, o) ? ' · ally' : ''}${!n.me && atWar(me, o) ? ' · at war' : ''}</span>`; }
   if (bAt[i] >= 0) { const b = bld[bAt[i]]; h += `<span>${{ city: 'City', fact: 'Factory', port: 'Port', base: 'Military base' }[b.type]} · level ${b.lvl}</span>`; }
   tp.innerHTML = h; tp.style.display = 'block'; tp.style.left = Math.min(innerWidth - tp.offsetWidth - 8, cx + 14) + 'px'; tp.style.top = (cy + 16) + 'px';
@@ -990,13 +1105,16 @@ $('#tuX').onclick = tutDone;
 function setupMenu() {
   document.querySelectorAll('.seg').forEach(s => s.querySelectorAll('button').forEach(b => b.onclick = () => { s.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); const v = b.dataset.v; cfg[s.dataset.k] = isNaN(+v) ? v : +v; if (s.dataset.k === 'map') previewMap(); }));
   $('#start').onclick = () => { $('#menu').classList.add('hide'); $('#bfT').textContent = MAPS[cfg.map].name; $('#bfW').textContent = Math.round(cfg.win * 100) + '%'; $('#brief').classList.remove('hide'); };
-  $('#bfGo').onclick = () => { $('#brief').classList.add('hide'); startPick(); };
+  $('#bfGo').onclick = () => { $('#brief').classList.add('hide'); showChoose(); };
+  $('#chQ').oninput = renderChoose; document.querySelectorAll('#chS button').forEach(x => x.onclick = () => { document.querySelectorAll('#chS button').forEach(y => y.classList.toggle('on', y === x)); chSort = x.dataset.v; renderChoose(); });
+  $('#chMap').onclick = () => { $('#choose').classList.add('hide'); startPick(); };
+  $('#chL').addEventListener('click', e => { const el = e.target.closest('[data-n]'); if (!el) return; $('#choose').classList.add('hide'); state = 'pick'; begin(+el.dataset.n); });
   $('#again').onclick = () => location.reload();
 }
 function resetWorld() {
   nat = []; atk = []; bld = []; missiles = []; alliances = []; ships.forEach(removeShipMesh); ships = []; links = []; netEdges = []; frontEv = []; time = 0; me = -1; mode = null; sel = null; panel = null; attacked = false;
   lblEls.forEach(e => e.remove()); lblEls = []; bdgEls.forEach(e => e.remove()); bdgEls.clear(); bubbles.forEach(u => u.el.remove()); bubbles = []; cent = []; adj = []; heatList = []; ovList = [];
-  Object.keys(MAT).filter(k => k[0] === 'n').forEach(k => { MAT[k].dispose(); delete MAT[k]; }); if (netMesh) { scene.remove(netMesh); netMesh.geometry.dispose(); netMesh = null; } UNITS.s.length = 0; UNITS.k.length = 0; UNITS.target = null;
+  Object.keys(MAT).filter(k => k[0] === 'n').forEach(k => { MAT[k].dispose(); delete MAT[k]; }); if (netMesh) { scene.remove(netMesh); netMesh.geometry.dispose(); netMesh = null; } UNITS.s.length = 0; UNITS.k.length = 0; UNITS.target = null; resetCity();
 }
 let previewKey = null;
 function previewMap() { if (previewKey === cfg.map) return; previewKey = cfg.map; resetWorld(); genMap(cfg.map); buildTextures(); heatSet = new Uint8Array(N); setupNations(); buildTerrain(); paintAllOwn(); camTo(0, H * .05, Math.max(W, H) * .62); }
@@ -1008,6 +1126,14 @@ function setupNations() {
   for (const n of nat) { n.troops = 120 + n.wt * 2.2; n.money = Math.min(2200, 300 + n.wt * .3); }
   const n = NN(); rel = new Float32Array(n * n); tie = new Uint8Array(n * n); warT = new Float32Array(n * n); for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) { const r = rnd() * 30 - 10; rel[a * n + b] = rel[b * n + a] = r; }
   scan();
+}
+let chSort = 'size';
+const stars = n => n.tiles > 4000 ? 1 : n.tiles > 1500 ? 2 : n.tiles > 600 ? 3 : n.tiles > 200 ? 4 : 5;
+function showChoose() { $('#chT').textContent = MAPS[cfg.map].name; $('#chQ').value = ''; renderChoose(); $('#choose').classList.remove('hide'); state = 'choose'; }
+function renderChoose() {
+  const q = $('#chQ').value.trim().toLowerCase(); let L = nat.filter(n => !q || n.name.toLowerCase().includes(q));
+  L.sort(chSort === 'az' ? (a, b) => a.name.localeCompare(b.name) : chSort === 'easy' ? (a, b) => stars(a) - stars(b) || b.tiles - a.tiles : chSort === 'hard' ? (a, b) => stars(b) - stars(a) || a.tiles - b.tiles : (a, b) => b.tiles - a.tiles);
+  $('#chL').innerHTML = L.map(n => `<div class="nat" data-n="${n.id}"><i style="background:${css(n.col)}"></i><div class="nm"><b>${esc(n.name)}</b><small>${(n.tiles / landTotal * 100).toFixed(2)}% of the map · ${n.coast.length ? 'coastal' : 'landlocked'} · ${fmt(n.troops)} troops</small></div><span class="st" title="Difficulty">${'★'.repeat(stars(n))}${'☆'.repeat(5 - stars(n))}</span></div>`).join('') || '<div class="kv">No country found.</div>';
 }
 function startPick() { state = 'pick'; $('#pick').classList.remove('hide'); }
 function begin(o) {
@@ -1038,7 +1164,7 @@ function loop(t) {
   if (state === 'menu' || state === 'boot') { const a = t / 30000; controls.target.x = Math.sin(a) * W * .12; camera.position.x = controls.target.x; }
   texT += dt; if (texT > 1 / 20) { texT = 0; if (ownDirty && ownTex) { ownTex.needsUpdate = true; ownDirty = false; } if (heatDirty && heatTex) { heatTex.needsUpdate = true; heatDirty = false; } if (ovDirty && ovTex) { ovTex.needsUpdate = true; ovDirty = false; } }
   updateCamera(dt); controls.update(); const cd = camera.position.distanceTo(controls.target);
-  updateClouds(dt); updateFX(dt, t); updateShips(t); if (UNITS.sol) updateUnits(dt, cd);
+  updateClouds(dt); updateFX(dt, t); updateCity(dt); updateShips(t); if (UNITS.sol) updateUnits(dt, cd);
   renderer.render(scene, camera); if (W && (frameN & 1) === 0) updateLabels();
   requestAnimationFrame(loop);
 }
